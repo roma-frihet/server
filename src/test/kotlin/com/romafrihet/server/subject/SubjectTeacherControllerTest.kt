@@ -58,7 +58,7 @@ class SubjectTeacherControllerTest(@Autowired private val mvc: MockMvcTester) {
         every { jwtDecoder.decode(TOKEN) } returns teacherJwt()
 
         assertThat(
-            mvc.get().uri(PATH).param("schoolLevel", "ELEMENTARY").header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN"),
+            mvc.get().uri(PATH).param("schoolLevel", "COLLEGE").header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN"),
         ).hasStatus(400)
     }
 

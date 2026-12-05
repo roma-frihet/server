@@ -26,7 +26,7 @@ import com.romafrihet.server.lesson.QuestionType
 import com.romafrihet.server.lesson.command.LessonCommand
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
-import com.romafrihet.server.school.SchoolService
+import com.romafrihet.server.school.SchoolRepository
 import com.romafrihet.server.storage.StorageClient
 import com.romafrihet.server.subject.SchoolLevel
 import com.romafrihet.server.subject.SubjectService
@@ -47,7 +47,7 @@ import java.util.UUID
 @Testcontainers(disabledWithoutDocker = true)
 abstract class TeacherFlowFixture {
     @Autowired
-    protected lateinit var schoolService: SchoolService
+    protected lateinit var schoolRepository: SchoolRepository
 
     @Autowired
     protected lateinit var courseService: CourseService
@@ -93,7 +93,11 @@ abstract class TeacherFlowFixture {
 
     protected val teacherId: UUID = UUID.randomUUID()
     protected val studentId: UUID = UUID.randomUUID()
-    protected val schoolId by lazy { schoolService.findAll("다원").single().id }
+
+    /** V1.0.0이 넣고 V1.0.11이 NEIS 코드를 붙인 다원중학교다. */
+    protected val schoolId by lazy {
+        requireNotNull(requireNotNull(schoolRepository.findByOfficeCodeAndSchoolCode("J10", "7679399")).id)
+    }
     protected val courseId by lazy {
         createCourse("과학").also { id -> repeat(LESSON_COUNT) { addLesson(id, "${it + 1}차시 내용") } }
     }

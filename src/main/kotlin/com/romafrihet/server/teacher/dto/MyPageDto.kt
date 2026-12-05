@@ -1,8 +1,16 @@
 package com.romafrihet.server.teacher.dto
 
+import com.romafrihet.server.school.SchoolKind
+
 data class MyPageDto(val profile: MyPageProfileDto?, val courses: List<MyPageCourseDto>)
 
-data class MyPageProfileDto(val name: String, val schoolId: Long, val schoolName: String)
+data class MyPageProfileDto(
+    val name: String,
+    val schoolId: Long,
+    val schoolName: String,
+    val schoolRegion: String,
+    val schoolKind: SchoolKind,
+)
 
 data class MyPageCourseDto(
     val id: Long,
