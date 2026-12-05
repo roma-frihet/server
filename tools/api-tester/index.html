@@ -72,7 +72,8 @@ aside{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-d
       <span class="muted">학생은 학번으로 로그인합니다. 아래 학교와 학년·반·번호로 <code>s{학교}-{학번}@{도메인}</code>을 만들어 Supabase에 보냅니다. 서버 <code>app.student.login-email-domain</code>과 같아야 합니다.</span></div>
     <p class="muted">토큰은 1시간이면 만료됩니다. 만료되면 다시 로그인하세요. 새로고침해도 이 탭에서는 유지됩니다.</p></div>
   <div class="card"><h2>2. 학교 검색</h2>
-    <div class="row"><label>검색어<input id="schoolKeyword" value="다원"></label><button data-act="searchSchools">검색</button><label>선택된 학교<select id="schoolSelect"></select></label></div></div>
+    <div class="row"><label>검색어<input id="schoolKeyword" value="다원"></label><button data-act="searchSchools">검색</button><label>검색 결과 (NEIS)<select id="schoolSelect" data-act="pickSchool"></select></label></div>
+    <div class="row"><span id="pickedSchool" class="muted">학교를 고르면 서버에 등록하고 우리 학교 id를 받습니다. 학생 계정 이메일이 이 id를 씁니다.</span></div></div>
   <div class="card"><h2>3. 교사 정보 저장</h2>
     <div class="row"><label>이름<input id="teacherName" value="김선생"></label><button class="primary" data-act="saveTeacher">저장</button></div></div>
   <div class="card"><h2>4. 학생 가입 정보 저장</h2>
@@ -237,7 +238,7 @@ function resetOptions(){S.options=[{text:'엽록체',correct:true},{text:'미토
 // 학생은 학번으로 로그인한다. Supabase는 이메일만 받으므로 프론트가 이 규칙대로 바꿔 보낸다.
 // 학교까지 넣는 이유는 학교가 다르면 학번이 겹치기 때문이다. 서버 StudentLoginEmailPolicy와 같은 규칙이다.
 function studentEmail(){
-  const school=need($('schoolSelect').value,'학교를 먼저 검색하세요.');
+  const school=need(S.schoolId,'학교를 먼저 검색하세요.');
   const pad=n=>String(n).padStart(2,'0');
   return `s${school}-${+$('grade').value}${pad($('classNumber').value)}${pad($('seatNumber').value)}@${$('studentDomain').value}`;
 }
@@ -245,18 +246,31 @@ function roleEmail(r){return r==='student'?studentEmail():$(r+'Email').value}
 const actions={
   async login(el){const r=el.dataset.role;const email=roleEmail(r);if(r==='student')$('studentEmail').value=email;const d=await call(null,'POST','/auth/v1/token?grant_type=password',{email,password:$(r+'Pw').value});S[r]=d.access_token;store(r,S[r]);refresh()},
   async createUser(el){const r=el.dataset.role;const email=roleEmail(r);if(r==='student')$('studentEmail').value=email;const b={email,password:$(r+'Pw').value,email_confirm:true};if(r==='teacher'||r==='admin')b.app_metadata={role:r};await call(null,'POST','/dev/users',b)},
-  async searchSchools(){const d=await call(null,'GET','/api/v1/schools?keyword='+encodeURIComponent($('schoolKeyword').value));$('schoolSelect').innerHTML=d.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('');try{$('studentEmail').value=studentEmail()}catch(e){}},
-  async saveTeacher(){await call('teacher','PUT','/api/v1/teacher/profile',{schoolId:+need($('schoolSelect').value,'학교를 먼저 검색하세요.'),name:$('teacherName').value})},
-  async saveStudent(){await call('student','POST','/api/v1/student-profiles',{schoolId:+need($('schoolSelect').value,'학교를 먼저 검색하세요.'),grade:+$('grade').value,classNumber:+$('classNumber').value,seatNumber:+$('seatNumber').value,name:$('studentName').value})},
+  async searchSchools(){
+    const d=await call(null,'GET','/api/v1/schools?keyword='+encodeURIComponent($('schoolKeyword').value));
+    S.schoolResults=d;
+    $('schoolSelect').innerHTML=d.map((s,i)=>`<option value="${i}">${esc(s.name)} · ${esc(s.region)} · ${SCHOOL_KIND[s.kind]||s.kind}${s.id?` (id ${s.id})`:''}</option>`).join('');
+    if(d.length)await actions.pickSchool();
+  },
+  // 학교를 고르는 순간 등록해 id를 받는다. 학생 로그인 이메일이 이 id를 쓰기 때문이다.
+  async pickSchool(){
+    const r=S.schoolResults?.[+$('schoolSelect').value];if(!r)return;
+    const d=await call(null,'POST','/api/v1/schools',{officeCode:r.officeCode,schoolCode:r.schoolCode});
+    S.schoolId=d.id;S.schoolLevel={ELEMENTARY:'ELEMENTARY',MIDDLE:'MIDDLE',HIGH:'HIGH'}[d.kind]||'MIDDLE';
+    $('pickedSchool').textContent=`고른 학교: ${d.name} (id ${d.id}, ${d.officeName}, ${SCHOOL_KIND[d.kind]||d.kind}) ${d.address??''}`;
+    try{$('studentEmail').value=studentEmail()}catch(e){}
+  },
+  async saveTeacher(){await call('teacher','PUT','/api/v1/teacher/profile',{schoolId:+need(S.schoolId,'학교를 먼저 검색하세요.'),name:$('teacherName').value})},
+  async saveStudent(){await call('student','POST','/api/v1/student-profiles',{schoolId:+need(S.schoolId,'학교를 먼저 검색하세요.'),grade:+$('grade').value,classNumber:+$('classNumber').value,seatNumber:+$('seatNumber').value,name:$('studentName').value})},
   async myProfile(){
     const d=await call('student','GET','/api/v1/student-profiles/me');
     if(d.profile?.mustChangePassword)log('안내','',null,0,'임시 비밀번호 상태입니다. 합류 탭에서 새 비밀번호를 정하세요.');
   },
   async loadSubjects(){
-    const d=await call('teacher','GET','/api/v1/teacher/subjects?schoolLevel=MIDDLE');
+    const d=await call('teacher','GET','/api/v1/teacher/subjects?schoolLevel='+(S.schoolLevel||'MIDDLE'));
     $('courseSubject').innerHTML=d.map(s=>`<option value="${s.id}">${esc(s.subjectGroup)} · ${esc(s.name)}</option>`).join('');
   },
-  async createCourse(){const d=await call('teacher','POST','/api/v1/teacher/courses',{schoolId:+need($('schoolSelect').value,'계정 탭에서 학교를 먼저 검색하세요.'),grade:+$('courseGrade').value,subjectId:+need($('courseSubject').value,'과목을 먼저 불러오세요.')});S.courseId=d.id;await actions.loadCourses()},
+  async createCourse(){const d=await call('teacher','POST','/api/v1/teacher/courses',{schoolId:+need(S.schoolId,'계정 탭에서 학교를 먼저 검색하세요.'),grade:+$('courseGrade').value,subjectId:+need($('courseSubject').value,'과목을 먼저 불러오세요.')});S.courseId=d.id;await actions.loadCourses()},
   async loadCourses(){
     const d=await call('teacher','GET','/api/v1/teacher/courses');
     $('courses').innerHTML=`<table><tr><th></th><th>수업</th><th>학교</th><th></th></tr>${d.map(c=>`<tr><td><input type="radio" name="course" data-act="pickCourse" data-id="${c.id}" ${c.id===S.courseId?'checked':''}></td><td>${c.grade}학년 ${esc(c.subjectName)} (#${c.id})</td><td>${esc(c.schoolName)}</td><td><button class="danger" data-act="deleteCourse" data-id="${c.id}">삭제</button></td></tr>`).join('')}</table>`;
@@ -471,7 +485,7 @@ const actions={
     $('mypage').innerHTML=`${d.profile?`<p><b>${esc(d.profile.name)}</b> ${esc(d.profile.schoolName)}</p>`:'<p class="muted">교사 정보를 아직 저장하지 않았습니다.</p>'}<table><tr><th>수업</th><th>차시</th><th>반</th></tr>${d.courses.map(c=>`<tr><td>${c.grade}학년 ${esc(c.subjectName)}</td><td>${c.lessonCount}개</td><td>${c.classrooms.map(k=>k.classNo+'반').join(', ')||'-'}</td></tr>`).join('')}</table>`;
   },
   async applyTeacher(){
-    const schoolId=+need($('schoolSelect').value,'계정 탭에서 학교를 먼저 검색하세요.');
+    const schoolId=+need(S.schoolId,'계정 탭에서 학교를 먼저 검색하세요.');
     const d=await call('applicant','PUT','/api/v1/teacher-applications/me',{schoolId,name:$('applicantName').value});
     $('myApplication').textContent=`신청 ${d.id}: ${APP_STATUS[d.status]}`;
   },
@@ -514,6 +528,7 @@ const actions={
   async adminDeleteQuestion(el){await call('admin','DELETE',`/api/v1/admin/questions/${el.dataset.id}`);await actions.adminQuestions()},
   clearLog(){$('log').innerHTML=''}
 };
+const SCHOOL_KIND={ELEMENTARY:'초',MIDDLE:'중',HIGH:'고',SPECIAL:'특수',OTHER:'각종'};
 const APP_STATUS={PENDING:'대기',APPROVED:'승인',REJECTED:'거절',REVOKED:'권한 회수'};
 const suspendButton=(u,reload)=>u.isSuspended
   ?`<button data-act="unsuspend" data-id="${u.userId}" data-reload="${reload}">정지 해제</button>`
