@@ -150,7 +150,9 @@ aside{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-d
       <button class="primary" data-act="login" data-role="admin">관리자 로그인</button><button data-act="createUser" data-role="admin">관리자 계정 만들기</button></div></div>
   <div class="card"><h2>학교 목록 동기화 <span class="muted">NEIS 전국 학교, 키 필요</span></h2>
     <div class="row"><button class="primary" data-act="adminSyncSchools">지금 동기화</button><button data-act="adminLatestSync">마지막 동기화</button></div>
-    <div id="adminSync" class="muted"></div></div>
+    <div id="adminSync" class="muted"></div>
+    <div class="row"><label>이름<input id="adminSchoolKeyword" value="중앙"></label><label>지역<select id="adminSchoolRegion"><option value="">전체</option></select></label><label>학교급<select id="adminSchoolKind"><option value="">전체</option><option value="ELEMENTARY">초</option><option value="MIDDLE">중</option><option value="HIGH">고</option><option value="SPECIAL">특수</option><option value="OTHER">각종</option></select></label><button data-act="adminRegions">지역 불러오기</button><button class="primary" data-act="adminSchools" data-page="0">목록</button></div>
+    <div id="adminSchools"></div></div>
   <div class="card"><h2>가입 신청 목록</h2>
     <div class="row"><label>상태<select id="appStatus"><option value="PENDING">대기</option><option value="">전체</option><option value="APPROVED">승인</option><option value="REJECTED">거절</option><option value="REVOKED">회수</option></select></label><label>거절 사유<input id="rejectReason" value="재직 확인이 필요합니다"></label><button class="primary" data-act="adminApplications">불러오기</button></div>
     <div id="adminApplications"></div></div>
@@ -501,6 +503,15 @@ const actions={
     try{showSync(await call('admin','POST','/api/v1/admin/schools/sync'))}finally{el.disabled=false}
   },
   async adminLatestSync(){const d=await call('admin','GET','/api/v1/admin/schools/sync');if(d.latest)showSync(d.latest);else $('adminSync').textContent='한 번도 동기화하지 않았습니다.'},
+  async adminRegions(){const d=await call('admin','GET','/api/v1/admin/schools/regions');$('adminSchoolRegion').innerHTML='<option value="">전체</option>'+d.map(r=>`<option>${esc(r)}</option>`).join('')},
+  async adminSchools(el){
+    const q=new URLSearchParams({page:el.dataset.page||0,size:20});
+    if($('adminSchoolKeyword').value.trim())q.set('keyword',$('adminSchoolKeyword').value.trim());
+    if($('adminSchoolRegion').value)q.set('region',$('adminSchoolRegion').value);
+    if($('adminSchoolKind').value)q.set('kind',$('adminSchoolKind').value);
+    const d=await call('admin','GET',`/api/v1/admin/schools?${q}`),p=d.pageInfo;
+    $('adminSchools').innerHTML=`<p class="muted">${p.totalElements}곳 · ${p.page+1}/${Math.max(p.totalPages,1)}쪽 ${p.page>0?`<button data-act="adminSchools" data-page="${p.page-1}">이전</button>`:''} ${p.hasNext?`<button data-act="adminSchools" data-page="${p.page+1}">다음</button>`:''}</p><table><tr><th>id</th><th>학교</th><th>지역</th><th>교사</th><th>학생</th><th>상태</th></tr>${d.content.map(x=>`<tr><td>${x.id}</td><td>${esc(x.name)} <span class="muted">${SCHOOL_KIND[x.kind]||x.kind}</span></td><td>${esc(x.region)}</td><td>${x.teacherCount}</td><td>${x.studentCount}</td><td>${x.isClosed?'폐교':'-'}</td></tr>`).join('')}</table>`;
+  },
   async adminApplications(){
     const st=$('appStatus').value;
     const d=await call('admin','GET',`/api/v1/admin/teacher-applications?size=50${st?`&status=${st}`:''}`);
