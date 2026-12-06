@@ -63,7 +63,49 @@ jobs:
           docker build -t "$IMAGE" .
           docker push "$IMAGE"
 
-      # 비밀값은 GCP Secret Manager에서 주입하고, 이름은 서비스명으로 구분한다.
+      # NEIS 키와 학교 동기화 토큰은 GitHub Environment 시크릿에서 관리한다. 배포할 때 Secret Manager로 옮기고
+      # Cloud Run은 Secret Manager에서 읽는다. 환경 변수로 바로 넘기면 Cloud Run 설정에 값이 평문으로 남기 때문이다.
+      # 값이 바뀐 때만 새 버전을 올리려고 값의 해시 앞부분을 비밀값 라벨로 둔다. 배포 계정이 값을 읽지 않아도 된다.
+      # 시크릿이 비어 있으면 건너뛴다(NEIS 키가 없으면 학교 검색이 5건으로 줄고, 토큰이 없으면 스케줄러 경로가 막힌다).
+      - name: GitHub 시크릿을 Secret Manager에 맞춤
+        id: secrets
+        env:
+          RUNTIME_SERVICE_ACCOUNT: ${{ vars.CLOUD_RUN_RUNTIME_SERVICE_ACCOUNT }}
+          NEIS_API_KEY: ${{ secrets.NEIS_API_KEY }}
+          SCHOOL_SYNC_TOKEN: ${{ secrets.SCHOOL_SYNC_TOKEN }}
+        run: |
+          set -euo pipefail
+          mounts=""
+          sync_secret() {
+            local env_name="$1"
+            local name="$SERVICE-$2"
+            local value="${!env_name:-}"
+            if [ -z "$value" ]; then
+              echo "::warning::$env_name 시크릿이 없어 건너뜁니다"
+              return
+            fi
+            local hash
+            hash=$(printf '%s' "$value" | sha256sum | cut -c1-32)
+            if ! gcloud secrets describe "$name" --project "$GCP_PROJECT_ID" > /dev/null 2>&1; then
+              gcloud secrets create "$name" --project "$GCP_PROJECT_ID" --replication-policy automatic --labels "sha=$hash"
+              printf '%s' "$value" | gcloud secrets versions add "$name" --project "$GCP_PROJECT_ID" --data-file=-
+              gcloud secrets add-iam-policy-binding "$name" --project "$GCP_PROJECT_ID" \
+                --member "serviceAccount:$RUNTIME_SERVICE_ACCOUNT" --role roles/secretmanager.secretAccessor > /dev/null
+              echo "$name 를 만들었습니다"
+            elif [ "$(gcloud secrets describe "$name" --project "$GCP_PROJECT_ID" --format 'value(labels.sha)')" != "$hash" ]; then
+              printf '%s' "$value" | gcloud secrets versions add "$name" --project "$GCP_PROJECT_ID" --data-file=-
+              gcloud secrets update "$name" --project "$GCP_PROJECT_ID" --update-labels "sha=$hash" > /dev/null
+              echo "$name 에 새 버전을 올렸습니다"
+            else
+              echo "$name 는 바뀌지 않았습니다"
+            fi
+            mounts="$mounts,$env_name=$name:latest"
+          }
+          sync_secret NEIS_API_KEY neis-api-key
+          sync_secret SCHOOL_SYNC_TOKEN school-sync-token
+          echo "mounts=$mounts" >> "$GITHUB_OUTPUT"
+
+      # DB 비밀번호와 service_role 키는 GCP Secret Manager에 직접 넣어 두고, 이름은 서비스명으로 구분한다.
       # Flyway가 기동 중에 실패하면 새 리비전이 뜨지 않아 이전 리비전이 계속 트래픽을 받는다.
       - name: Cloud Run 배포
         id: deploy
@@ -73,6 +115,7 @@ jobs:
           DB_URL: ${{ vars.DB_URL }}
           DB_USERNAME: ${{ vars.DB_USERNAME }}
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SECRET_MOUNTS: ${{ steps.secrets.outputs.mounts }}
         run: |
           gcloud run deploy "$SERVICE" \
             --project "$GCP_PROJECT_ID" \
@@ -86,7 +129,7 @@ jobs:
             --min-instances 0 \
             --max-instances "$MAX_INSTANCES" \
             --set-env-vars "^|^SPRING_PROFILES_ACTIVE=prod|DB_URL=$DB_URL|DB_USERNAME=$DB_USERNAME|SUPABASE_URL=$SUPABASE_URL" \
-            --set-secrets "DB_PASSWORD=$SERVICE-db-password:latest,SUPABASE_SERVICE_ROLE_KEY=$SERVICE-supabase-service-role-key:latest"
+            --set-secrets "DB_PASSWORD=$SERVICE-db-password:latest,SUPABASE_SERVICE_ROLE_KEY=$SERVICE-supabase-service-role-key:latest$SECRET_MOUNTS"
 
           url=$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format 'value(status.url)')
           echo "url=$url" >> "$GITHUB_OUTPUT"
