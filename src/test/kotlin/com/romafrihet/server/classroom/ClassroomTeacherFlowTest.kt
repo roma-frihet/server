@@ -10,12 +10,6 @@ import java.util.UUID
 
 class ClassroomTeacherFlowTest : TeacherFlowFixture() {
     @Test
-    fun `학교는 이름 일부로 찾는다`() {
-        assertThat(schoolService.findAll("다원").map { it.name }).containsExactly("다원중학교")
-        assertThat(schoolService.findAll("없는학교")).isEmpty()
-    }
-
-    @Test
     fun `코드는 수업과 반마다 따로 발급한다`() {
         val first = classroomService.create(ClassroomCommand.Create(teacherId, createCourse("수학"), 1)).id
         val second = classroomService.create(ClassroomCommand.Create(teacherId, createCourse("국어"), 1)).id

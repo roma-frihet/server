@@ -3,22 +3,67 @@ package com.romafrihet.server.school
 import com.romafrihet.server.common.entity.BaseTimeEntity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
+import jakarta.persistence.EnumType
+import jakarta.persistence.Enumerated
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.SequenceGenerator
 import jakarta.persistence.Table
 
-/** 학교는 마이그레이션으로만 등록한다. */
+/**
+ * NEIS에서 찾은 학교 중 누군가 고른 학교만 저장한다. 교육청 코드와 학교코드로 하나다.
+ * id는 학생 로그인 이메일에 들어가므로 한 번 정해지면 바뀌지 않는다.
+ */
 @Entity
 @Table(name = "schools")
-class School private constructor(name: String) : BaseTimeEntity() {
+class School private constructor(neis: NeisSchool) : BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "schools_seq")
     @SequenceGenerator(name = "schools_seq", sequenceName = "schools_seq", allocationSize = 50)
     val id: Long? = null
 
-    @Column(nullable = false, length = 100)
-    var name: String = name
+    @Column(name = "office_code", nullable = false, updatable = false, length = 10)
+    var officeCode: String = neis.officeCode
         protected set
+
+    @Column(name = "school_code", nullable = false, updatable = false, length = 10)
+    var schoolCode: String = neis.schoolCode
+        protected set
+
+    @Column(nullable = false, length = 100)
+    var name: String = neis.name
+        protected set
+
+    @Column(name = "office_name", nullable = false, length = 50)
+    var officeName: String = neis.officeName
+        protected set
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    var kind: SchoolKind = neis.kind
+        protected set
+
+    @Column(nullable = false, length = 20)
+    var region: String = neis.region
+        protected set
+
+    @Column(length = 200)
+    var address: String? = neis.address
+        protected set
+
+    fun hasGrade(grade: Int): Boolean = grade in 1..kind.maxGrade
+
+    /** 교명이 바뀌거나 주소를 옮겨도 같은 학교코드면 같은 학교다. 고를 때마다 NEIS 값으로 맞춘다. */
+    fun refresh(neis: NeisSchool) {
+        name = neis.name
+        officeName = neis.officeName
+        kind = neis.kind
+        region = neis.region
+        address = neis.address
+    }
+
+    companion object {
+        fun create(neis: NeisSchool): School = School(neis)
+    }
 }
