@@ -1,6 +1,7 @@
 package com.romafrihet.server.admin.dto
 
 import com.romafrihet.server.lesson.QuestionType
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.teacher.TeacherApplicationStatus
 import java.time.LocalDateTime
 import java.util.UUID
@@ -33,6 +34,21 @@ data class AdminStudentDto(
     val mustChangePassword: Boolean,
     val isSuspended: Boolean,
     val createdAt: LocalDateTime,
+)
+
+data class AdminSchoolDto(
+    val id: Long,
+    val officeCode: String,
+    val officeName: String,
+    val schoolCode: String,
+    val name: String,
+    val kind: SchoolKind,
+    val region: String,
+    val address: String?,
+    val isClosed: Boolean,
+    val syncedAt: LocalDateTime?,
+    val teacherCount: Long,
+    val studentCount: Long,
 )
 
 data class AdminQuestionDto(

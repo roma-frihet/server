@@ -2,10 +2,12 @@ package com.romafrihet.server.admin.rqrs
 
 import com.fasterxml.jackson.annotation.JsonProperty
 import com.romafrihet.server.admin.dto.AdminQuestionDto
+import com.romafrihet.server.admin.dto.AdminSchoolDto
 import com.romafrihet.server.admin.dto.AdminStudentDto
 import com.romafrihet.server.admin.dto.AdminTeacherDto
 import com.romafrihet.server.common.web.PageInfo
 import com.romafrihet.server.lesson.QuestionType
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.teacher.TeacherApplicationStatus
 import com.romafrihet.server.teacher.dto.TeacherApplicationDto
 import io.swagger.v3.oas.annotations.media.Schema
@@ -143,6 +145,51 @@ class AdminResponse private constructor() {
         @field:Schema(description = "한 번만 내려준다. 학생에게 전달한 뒤 화면에서 지운다")
         val temporaryPassword: String,
     )
+
+    @Schema(name = "AdminResponseSchool")
+    data class School(
+        val id: Long,
+        val officeCode: String,
+        val officeName: String,
+        val schoolCode: String,
+        val name: String,
+        @field:Schema(description = "ELEMENTARY 초, MIDDLE 중, HIGH 고, SPECIAL 특수, OTHER 각종학교 등")
+        val kind: SchoolKind,
+        val region: String,
+        val address: String?,
+        @get:JsonProperty("isClosed")
+        @field:Schema(description = "동기화에서 빠진 학교. 검색에서 숨긴다")
+        val isClosed: Boolean,
+        @field:Schema(description = "마지막으로 NEIS 값과 맞춘 시각")
+        val syncedAt: LocalDateTime?,
+        val teacherCount: Long,
+        val studentCount: Long,
+    ) {
+        companion object {
+            fun of(dto: AdminSchoolDto) = School(
+                id = dto.id,
+                officeCode = dto.officeCode,
+                officeName = dto.officeName,
+                schoolCode = dto.schoolCode,
+                name = dto.name,
+                kind = dto.kind,
+                region = dto.region,
+                address = dto.address,
+                isClosed = dto.isClosed,
+                syncedAt = dto.syncedAt,
+                teacherCount = dto.teacherCount,
+                studentCount = dto.studentCount,
+            )
+        }
+    }
+
+    @Schema(name = "AdminResponseSchoolResultPage")
+    data class SchoolResultPage(val content: List<School>, val pageInfo: PageInfo) {
+        companion object {
+            fun of(page: Page<AdminSchoolDto>) =
+                SchoolResultPage(content = page.content.map(School::of), pageInfo = PageInfo.of(page))
+        }
+    }
 
     @Schema(name = "AdminResponseQuestion")
     data class Question(
