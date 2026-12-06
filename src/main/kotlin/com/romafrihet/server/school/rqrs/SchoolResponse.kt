@@ -1,9 +1,13 @@
 package com.romafrihet.server.school.rqrs
 
 import com.romafrihet.server.school.SchoolKind
+import com.romafrihet.server.school.SchoolSyncStatus
+import com.romafrihet.server.school.SchoolSyncTrigger
 import com.romafrihet.server.school.dto.SchoolDto
 import com.romafrihet.server.school.dto.SchoolSearchDto
+import com.romafrihet.server.school.dto.SchoolSyncDto
 import io.swagger.v3.oas.annotations.media.Schema
+import java.time.LocalDateTime
 
 class SchoolResponse private constructor() {
     @Schema(name = "SchoolResponseSearchResult")
@@ -59,4 +63,40 @@ class SchoolResponse private constructor() {
             )
         }
     }
+
+    @Schema(name = "SchoolResponseSync")
+    data class Sync(
+        @field:Schema(description = "ADMIN 관리자, SCHEDULER 매달 자동")
+        val trigger: SchoolSyncTrigger,
+        val status: SchoolSyncStatus,
+        @field:Schema(description = "NEIS에서 받은 학교 수")
+        val fetchedCount: Int,
+        @field:Schema(description = "새로 저장한 학교 수")
+        val createdCount: Int,
+        @field:Schema(description = "이번에 빠져 폐교로 표시한 학교 수")
+        val closedCount: Int,
+        @field:Schema(description = "실패했을 때만 있다")
+        val errorMessage: String?,
+        val startedAt: LocalDateTime,
+        val finishedAt: LocalDateTime,
+    ) {
+        companion object {
+            fun of(dto: SchoolSyncDto) = Sync(
+                trigger = dto.trigger,
+                status = dto.status,
+                fetchedCount = dto.fetchedCount,
+                createdCount = dto.createdCount,
+                closedCount = dto.closedCount,
+                errorMessage = dto.errorMessage,
+                startedAt = dto.startedAt,
+                finishedAt = dto.finishedAt,
+            )
+        }
+    }
+
+    @Schema(name = "SchoolResponseLatestSync")
+    data class LatestSync(
+        @field:Schema(description = "한 번도 동기화하지 않았으면 null")
+        val latest: Sync?,
+    )
 }

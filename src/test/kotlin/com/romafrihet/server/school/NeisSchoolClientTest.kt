@@ -22,17 +22,21 @@ class NeisSchoolClientTest {
     private val requests = CopyOnWriteArrayList<Map<String, String>>()
     private var status = 200
     private var body = ""
+
+    /** 페이지마다 다른 응답이 필요할 때 쓴다. 비어 있으면 body를 준다. */
+    private var bodyFor: ((Map<String, String>) -> String)? = null
     private var delay = Duration.ZERO
     private val server =
         HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
             createContext("/hub/schoolInfo") { exchange ->
-                requests +=
+                val query =
                     exchange.requestURI.rawQuery.split("&").associate {
                         val (k, v) = it.split("=", limit = 2)
                         k to URLDecoder.decode(v, Charsets.UTF_8)
                     }
+                requests += query
                 Thread.sleep(delay.toMillis())
-                val bytes = body.toByteArray()
+                val bytes = (bodyFor?.invoke(query) ?: body).toByteArray()
                 exchange.responseHeaders.add("Content-Type", "application/json;charset=UTF-8")
                 exchange.sendResponseHeaders(status, bytes.size.toLong())
                 exchange.responseBody.use { it.write(bytes) }
@@ -103,6 +107,51 @@ class NeisSchoolClientTest {
     }
 
     @Test
+    fun `전체 받기는 1000건씩 페이지를 넘기다 덜 찬 페이지에서 멈춘다`() {
+        bodyFor = { query -> page(if (query["pIndex"] == "3") 3 else 1000, query.getValue("pIndex").toInt()) }
+
+        assertThat(client.fetchAll()).hasSize(2003)
+        assertThat(requests.map { it["pIndex"] }).containsExactly("1", "2", "3")
+        assertThat(requests.first()).containsEntry("pSize", "1000")
+    }
+
+    @Test
+    fun `받은 행이 NEIS가 알려 준 전체 수보다 적으면 실패다`() {
+        bodyFor = { query -> page(if (query["pIndex"] == "3") 1 else 1000, query.getValue("pIndex").toInt()) }
+
+        assertUnavailable { client.fetchAll() }
+    }
+
+    @Test
+    fun `학교코드가 없는 개교 예정 학교는 버리고 같은 학교는 한 번만 넣는다`() {
+        body =
+            """
+            {"schoolInfo":[{"head":[{"list_total_count":3},{"RESULT":{"CODE":"INFO-000"}}]},{"row":[
+              {"ATPT_OFCDC_SC_CODE":"B10","SD_SCHUL_CODE":"7000001","SCHUL_NM":"학교1","LCTN_SC_NM":"서울특별시"},
+              {"ATPT_OFCDC_SC_CODE":"B10","SD_SCHUL_CODE":"7000001","SCHUL_NM":"학교1","LCTN_SC_NM":"서울특별시"},
+              {"ATPT_OFCDC_SC_CODE":"B10","SD_SCHUL_CODE":"        ","SCHUL_NM":"(가칭)새초등학교"}
+            ]}]}
+            """
+
+        assertThat(client.fetchAll().map { it.schoolCode }).containsExactly("7000001")
+    }
+
+    @Test
+    fun `키가 없으면 전체 받기를 거절한다`() {
+        val keyless =
+            NeisSchoolClient(
+                NeisProperties(baseUrl = "http://127.0.0.1:${server.address.port}/hub", apiKey = ""),
+                RestClient.builder(),
+                Clock.systemDefaultZone(),
+            )
+
+        assertThatThrownBy { keyless.fetchAll() }.isInstanceOfSatisfying(BusinessException::class.java) {
+            assertThat(it.errorCode).isEqualTo(ErrorCode.SCHOOL_SYNC_KEY_REQUIRED)
+        }
+        assertThat(requests).isEmpty()
+    }
+
+    @Test
     fun `코드로 찾을 때 교육청과 학교코드를 넘긴다`() {
         body = """{"RESULT":{"CODE":"INFO-200"}}"""
 
@@ -110,6 +159,18 @@ class NeisSchoolClientTest {
         assertThat(
             requests.single(),
         ).containsEntry("ATPT_OFCDC_SC_CODE", "J10").containsEntry("SD_SCHUL_CODE", "7679399")
+    }
+
+    /** 페이지마다 학교코드가 겹치지 않게 만든다. 전체 수는 2003으로 알려 준다. */
+    private fun page(size: Int, index: Int): String {
+        val rows =
+            (1..size).joinToString(",") {
+                val code = 7_000_000 + index * 10_000 + it
+                """{"ATPT_OFCDC_SC_CODE":"B10","ATPT_OFCDC_SC_NM":"서울특별시교육청","SD_SCHUL_CODE":"$code",""" +
+                    """"SCHUL_NM":"학교$it","SCHUL_KND_SC_NM":"중학교","LCTN_SC_NM":"서울특별시"}"""
+            }
+        val head = """{"head":[{"list_total_count":2003},{"RESULT":{"CODE":"INFO-000"}}]}"""
+        return """{"schoolInfo":[$head,{"row":[$rows]}]}"""
     }
 
     private fun assertUnavailable(block: () -> Unit) {
