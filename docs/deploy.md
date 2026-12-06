@@ -189,6 +189,33 @@ gcloud secrets add-iam-policy-binding "$SERVICE-neis-api-key" \
 
 비밀값을 만든 뒤에 `deploy.yml`의 `--set-secrets`에 `NEIS_API_KEY=$SERVICE-neis-api-key:latest`를 더한다. 비밀값이 없는데 먼저 더하면 배포가 실패한다.
 
+### 학교 목록 매달 동기화 (Cloud Scheduler)
+
+서버는 요청이 없으면 0대로 줄어 서버 안의 스케줄러를 믿을 수 없다. Cloud Scheduler가 매달 1일 새벽에 동기화 경로를 부른다. 경로는 `X-Sync-Token` 헤더로 막는다.
+
+```bash
+# 1. 토큰을 만들어 Secret Manager에 넣는다(값은 화면에 나오지 않는다)
+openssl rand -hex 32 | tr -d '\n' | gcloud secrets create "$SERVICE-school-sync-token" --data-file=-
+gcloud secrets add-iam-policy-binding "$SERVICE-school-sync-token" \
+  --member "serviceAccount:$RUNTIME" --role roles/secretmanager.secretAccessor
+
+# 2. deploy.yml의 --set-secrets에 SCHOOL_SYNC_TOKEN=$SERVICE-school-sync-token:latest 를 더하고 배포한다
+
+# 3. 스케줄러 작업을 만든다
+URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
+TOKEN=$(gcloud secrets versions access latest --secret "$SERVICE-school-sync-token")
+gcloud scheduler jobs create http "$SERVICE-school-sync" \
+  --location "$REGION" --schedule "0 4 1 * *" --time-zone "Asia/Seoul" \
+  --uri "$URL/api/v1/internal/schools/sync" --http-method POST \
+  --headers "X-Sync-Token=$TOKEN" --attempt-deadline 300s
+unset TOKEN
+
+# 4. 한 번 돌려 본다
+gcloud scheduler jobs run "$SERVICE-school-sync" --location "$REGION"
+```
+
+배포 직후 학교 목록이 비어 있으면 관리자 화면에서 한 번 동기화한다. 그 전에는 검색이 NEIS를 바로 부른다.
+
 값을 바꿀 때는 `gcloud secrets versions add`로 새 버전을 올리고 다시 배포한다.
 
 ## 2. Supabase 연결 주소
