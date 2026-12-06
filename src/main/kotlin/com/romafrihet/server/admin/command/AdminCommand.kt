@@ -1,6 +1,7 @@
 package com.romafrihet.server.admin.command
 
 import com.romafrihet.server.lesson.QuestionType
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.teacher.TeacherApplicationStatus
 import java.util.UUID
 
@@ -28,6 +29,15 @@ class AdminCommand private constructor() {
     data class Suspend(val adminId: UUID, val userId: UUID, val reason: String?)
 
     data class Unsuspend(val adminId: UUID, val userId: UUID)
+
+    data class SchoolQuery(
+        val keyword: String?,
+        val region: String?,
+        val kind: SchoolKind?,
+        val isClosed: Boolean?,
+        val page: Int,
+        val size: Int,
+    )
 
     data class QuestionQuery(
         val schoolId: Long?,

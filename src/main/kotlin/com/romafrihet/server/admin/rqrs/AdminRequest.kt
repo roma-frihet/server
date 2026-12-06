@@ -2,6 +2,7 @@ package com.romafrihet.server.admin.rqrs
 
 import com.romafrihet.server.admin.command.AdminCommand
 import com.romafrihet.server.lesson.QuestionType
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.teacher.TeacherApplicationStatus
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -98,6 +99,34 @@ class AdminRequest private constructor() {
             adminId = adminId,
             userId = userId,
             reason = reason?.trim()?.takeIf { it.isNotEmpty() },
+        )
+    }
+
+    @Schema(name = "AdminRequestSchoolQuery")
+    data class SchoolQuery(
+        @field:Size(max = 100)
+        @field:Schema(description = "학교 이름 일부")
+        val keyword: String? = null,
+        @field:Size(max = 20)
+        @field:Schema(description = "시도. 지역 목록 API의 값 그대로")
+        val region: String? = null,
+        val kind: SchoolKind? = null,
+        // 쿼리 이름을 closed로 둔다. is 접두 boolean은 빈 속성 이름이 closed가 되어 springdoc 스펙에서 빠진다.
+        @field:Schema(description = "true 폐교만, false 운영 중만, 비우면 모두")
+        val closed: Boolean? = null,
+        @field:Min(0)
+        val page: Int? = null,
+        @field:Min(1)
+        @field:Max(MAX_PAGE_SIZE)
+        val size: Int? = null,
+    ) {
+        fun toCommand() = AdminCommand.SchoolQuery(
+            keyword = keyword,
+            region = region,
+            kind = kind,
+            isClosed = closed,
+            page = page ?: 0,
+            size = size ?: DEFAULT_PAGE_SIZE,
         )
     }
 

@@ -6,7 +6,9 @@ import org.springframework.data.domain.Pageable
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Query
 
-interface SchoolRepository : JpaRepository<School, Long> {
+interface SchoolRepository :
+    JpaRepository<School, Long>,
+    SchoolRepositoryExtension {
     /**
      * 이름이 같은 학교, 이름으로 시작하는 학교, 이름이 들어간 학교 순이다. "중앙중"을 찾으면 "중앙중학교"가
      * "거제중앙중학교"보다 앞에 온다. 같은 이름 학교가 지역마다 있어 그다음은 지역 순이다.
