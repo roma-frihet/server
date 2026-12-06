@@ -148,6 +148,9 @@ aside{position:sticky;top:64px;max-height:calc(100vh - 80px);display:flex;flex-d
   <div class="card"><h2>관리자 로그인</h2>
     <div class="row"><label>관리자 이메일<input id="adminEmail" value="admin@test.com"></label><label>비밀번호<input id="adminPw" value="test1234!"></label>
       <button class="primary" data-act="login" data-role="admin">관리자 로그인</button><button data-act="createUser" data-role="admin">관리자 계정 만들기</button></div></div>
+  <div class="card"><h2>학교 목록 동기화 <span class="muted">NEIS 전국 학교, 키 필요</span></h2>
+    <div class="row"><button class="primary" data-act="adminSyncSchools">지금 동기화</button><button data-act="adminLatestSync">마지막 동기화</button></div>
+    <div id="adminSync" class="muted"></div></div>
   <div class="card"><h2>가입 신청 목록</h2>
     <div class="row"><label>상태<select id="appStatus"><option value="PENDING">대기</option><option value="">전체</option><option value="APPROVED">승인</option><option value="REJECTED">거절</option><option value="REVOKED">회수</option></select></label><label>거절 사유<input id="rejectReason" value="재직 확인이 필요합니다"></label><button class="primary" data-act="adminApplications">불러오기</button></div>
     <div id="adminApplications"></div></div>
@@ -493,6 +496,11 @@ const actions={
     const{application:a}=await call('applicant','GET','/api/v1/teacher-applications/me');
     $('myApplication').textContent=a?`${a.name} (${a.schoolName}) ${APP_STATUS[a.status]}${a.rejectReason?` - 사유: ${a.rejectReason}`:''}`:'신청한 적이 없습니다.';
   },
+  async adminSyncSchools(el){
+    el.disabled=true;$('adminSync').textContent='받는 중…';
+    try{showSync(await call('admin','POST','/api/v1/admin/schools/sync'))}finally{el.disabled=false}
+  },
+  async adminLatestSync(){const d=await call('admin','GET','/api/v1/admin/schools/sync');if(d.latest)showSync(d.latest);else $('adminSync').textContent='한 번도 동기화하지 않았습니다.'},
   async adminApplications(){
     const st=$('appStatus').value;
     const d=await call('admin','GET',`/api/v1/admin/teacher-applications?size=50${st?`&status=${st}`:''}`);
@@ -529,6 +537,7 @@ const actions={
   clearLog(){$('log').innerHTML=''}
 };
 const SCHOOL_KIND={ELEMENTARY:'초',MIDDLE:'중',HIGH:'고',SPECIAL:'특수',OTHER:'각종'};
+const showSync=d=>{$('adminSync').textContent=`${d.status==='SUCCEEDED'?'성공':'실패'} · ${new Date(d.finishedAt).toLocaleString('ko-KR')} · 받은 ${d.fetchedCount} · 새로 ${d.createdCount} · 폐교 ${d.closedCount}${d.errorMessage?` · ${d.errorMessage}`:''}`};
 const APP_STATUS={PENDING:'대기',APPROVED:'승인',REJECTED:'거절',REVOKED:'권한 회수'};
 const suspendButton=(u,reload)=>u.isSuspended
   ?`<button data-act="unsuspend" data-id="${u.userId}" data-reload="${reload}">정지 해제</button>`
