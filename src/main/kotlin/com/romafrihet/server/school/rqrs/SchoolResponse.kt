@@ -1,5 +1,6 @@
 package com.romafrihet.server.school.rqrs
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.school.SchoolSyncStatus
 import com.romafrihet.server.school.SchoolSyncTrigger
@@ -24,6 +25,9 @@ class SchoolResponse private constructor() {
         @field:Schema(description = "시도. 같은 이름 학교를 가를 때 함께 보여 준다")
         val region: String,
         val address: String?,
+        @get:JsonProperty("isClosed")
+        @field:Schema(description = "폐교 표시된 학교. includeClosed=true로 찾을 때만 true가 나온다")
+        val isClosed: Boolean,
     ) {
         companion object {
             fun of(dto: SchoolSearchDto) = SearchResult(
@@ -35,6 +39,7 @@ class SchoolResponse private constructor() {
                 kind = dto.kind,
                 region = dto.region,
                 address = dto.address,
+                isClosed = dto.isClosed,
             )
         }
     }
@@ -66,8 +71,9 @@ class SchoolResponse private constructor() {
 
     @Schema(name = "SchoolResponseSync")
     data class Sync(
-        @field:Schema(description = "ADMIN 관리자, SCHEDULER 매달 자동")
+        @field:Schema(description = "ADMIN 관리자, SCHEDULER 자동")
         val trigger: SchoolSyncTrigger,
+        @field:Schema(description = "RUNNING 받는 중, SUCCEEDED 성공, FAILED 실패")
         val status: SchoolSyncStatus,
         @field:Schema(description = "NEIS에서 받은 학교 수")
         val fetchedCount: Int,
@@ -78,7 +84,8 @@ class SchoolResponse private constructor() {
         @field:Schema(description = "실패했을 때만 있다")
         val errorMessage: String?,
         val startedAt: LocalDateTime,
-        val finishedAt: LocalDateTime,
+        @field:Schema(description = "RUNNING이면 null")
+        val finishedAt: LocalDateTime?,
     ) {
         companion object {
             fun of(dto: SchoolSyncDto) = Sync(

@@ -31,13 +31,29 @@ class SchoolControllerTest(@Autowired private val mvc: MockMvcTester) {
 
     @Test
     fun `가입 전이라 토큰 없이 학교를 찾는다`() {
-        every { schoolService.search("다원") } returns
-            listOf(SchoolSearchDto(null, "J10", "7679399", "다원중학교", "경기도교육청", SchoolKind.MIDDLE, "경기도", null))
+        every { schoolService.search("다원", false) } returns
+            listOf(SchoolSearchDto(null, "J10", "7679399", "다원중학교", "경기도교육청", SchoolKind.MIDDLE, "경기도", null, false))
 
         assertThat(mvc.get().uri("/api/v1/schools").param("keyword", " 다원 "))
             .hasStatusOk()
             .bodyText()
             .contains("다원중학교", "\"kind\":\"MIDDLE\"", "\"region\":\"경기도\"")
+    }
+
+    @Test
+    fun `로그인 화면은 폐교한 학교도 찾는다`() {
+        every { schoolService.search("다원", true) } returns
+            listOf(SchoolSearchDto(1L, "J10", "7679399", "다원중학교", "경기도교육청", SchoolKind.MIDDLE, "경기도", null, true))
+
+        assertThat(mvc.get().uri("/api/v1/schools").param("keyword", "다원").param("includeClosed", "true"))
+            .hasStatusOk()
+            .bodyText()
+            .contains("\"isClosed\":true")
+    }
+
+    @Test
+    fun `동기화 경로만 토큰 없이 열고 다른 internal 경로는 막는다`() {
+        assertThat(mvc.post().uri("/api/v1/internal/anything")).hasStatus(401)
     }
 
     @Test

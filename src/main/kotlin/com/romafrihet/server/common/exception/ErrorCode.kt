@@ -78,7 +78,7 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     // School
     SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
     SCHOOL_GRADE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "SC002", "이 학교에 없는 학년입니다."),
-    SCHOOL_SYNC_KEY_REQUIRED(HttpStatus.CONFLICT, "SC003", "NEIS 인증키가 없어 학교 목록을 받을 수 없습니다."),
+    SCHOOL_SYNC_KEY_REQUIRED(HttpStatus.SERVICE_UNAVAILABLE, "SC003", "NEIS 인증키가 없어 학교 목록을 받을 수 없습니다."),
     SCHOOL_SYNC_IN_PROGRESS(HttpStatus.CONFLICT, "SC004", "학교 목록을 이미 받고 있습니다. 잠시 뒤 다시 시도해 주세요."),
 
     // Storage

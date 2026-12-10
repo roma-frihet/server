@@ -14,13 +14,13 @@ interface SchoolRepository : JpaRepository<School, Long> {
     @Query(
         """
         select s from School s
-        where s.isClosed = false and s.name like concat('%', :keyword, '%')
+        where (:includeClosed = true or s.isClosed = false) and s.name like concat('%', :keyword, '%')
         order by
             case when s.name = :keyword then 0 when s.name like concat(:keyword, '%') then 1 else 2 end,
             s.name, s.region
         """,
     )
-    fun findOpenByNameContaining(keyword: String, pageable: Pageable): List<School>
+    fun findByNameContaining(keyword: String, includeClosed: Boolean, pageable: Pageable): List<School>
 
     fun findByOfficeCodeAndSchoolCode(officeCode: String, schoolCode: String): School?
 

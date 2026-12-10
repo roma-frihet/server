@@ -12,4 +12,5 @@ data class SchoolSearchDto(
     val kind: SchoolKind,
     val region: String,
     val address: String?,
+    val isClosed: Boolean,
 )
