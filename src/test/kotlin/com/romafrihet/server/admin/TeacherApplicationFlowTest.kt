@@ -20,10 +20,13 @@ import com.romafrihet.server.teacher.command.TeacherCommand
 import io.mockk.every
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import java.time.LocalDateTime
 import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 class TeacherApplicationFlowTest : TeacherFlowFixture() {
@@ -56,6 +59,12 @@ class TeacherApplicationFlowTest : TeacherFlowFixture() {
 
     private val adminId = UUID.randomUUID()
     private val applicantId = UUID.randomUUID()
+
+    /** 승인 직전에 Supabase에서 역할을 확인한다. 기본은 역할이 없는 계정이다. */
+    @BeforeEach
+    fun stubSupabaseUser() {
+        every { supabaseAuthClient.findUser(any()) } returns SupabaseUser(email = "teacher@school.kr")
+    }
 
     @Test
     fun `신청하면 대기이고 대기 중에 다시 신청하면 내용만 바뀐다`() {
@@ -169,6 +178,33 @@ class TeacherApplicationFlowTest : TeacherFlowFixture() {
         assertThat(byEmail.map { it.userId }).containsExactly(applicantId)
         val byName = teacherAdminService.findAll(AdminCommand.TeacherQuery(null, "검색선생", 0, 100)).content
         assertThat(byName.map { it.userId }).contains(applicantId)
+    }
+
+    @Test
+    fun `다른 관리자 계정의 신청은 승인하지 않아 관리자 역할을 덮어쓰지 않는다`() {
+        val application = apply()
+        every { supabaseAuthClient.findUser(applicantId) } returns
+            SupabaseUser(email = "teacher@school.kr", appMetadata = mapOf("role" to "admin"))
+
+        assertErrorCode(ErrorCode.TEACHER_APPLICATION_ADMIN_ACCOUNT) {
+            applicationAdminService.approve(AdminCommand.ApproveTeacher(adminId, application.id))
+        }
+
+        verify(exactly = 0) { supabaseAuthClient.updateRole(any(), any()) }
+        assertThat(applicationService.findMine(applicantId)?.status).isEqualTo(TeacherApplicationStatus.PENDING)
+    }
+
+    @Test
+    fun `처음 신청이 동시에 두 번 와도 신청은 하나만 생기고 500이 나지 않는다`() {
+        val pool = Executors.newFixedThreadPool(4)
+
+        val ids =
+            pool
+                .invokeAll(List(4) { Callable { apply(name = "동시선생").id } })
+                .map { it.get() }
+        pool.shutdown()
+
+        assertThat(ids.toSet()).hasSize(1)
     }
 
     @Test

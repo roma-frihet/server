@@ -1,6 +1,7 @@
 package com.romafrihet.server.security
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import org.slf4j.LoggerFactory
@@ -81,4 +82,10 @@ class SupabaseAuthClient(properties: SupabaseAuthProperties, builder: RestClient
 }
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-data class SupabaseUser(val email: String? = null)
+data class SupabaseUser(
+    val email: String? = null,
+    @JsonProperty("app_metadata") val appMetadata: Map<String, Any?>? = null,
+) {
+    /** 권한은 사용자가 바꿀 수 없는 app_metadata.role로만 본다. */
+    val role: String? get() = appMetadata?.get("role") as? String
+}
