@@ -35,6 +35,7 @@ class StudentProfileService(
             ),
         ) { ErrorCode.STUDENT_NUMBER_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
+        assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
         return toDto(studentProfileRepository.save(StudentProfile.create(school, command)))
     }
 

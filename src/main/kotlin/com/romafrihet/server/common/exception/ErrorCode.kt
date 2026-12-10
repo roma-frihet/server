@@ -7,13 +7,16 @@ import org.springframework.http.HttpStatus
  *
  * | 접두어 | 도메인 |
  * |---|---|
+ * | AD | 관리자 |
  * | C  | 공통 |
  * | AU | 인증/인가 |
  * | CL | 반/학생 합류 |
  * | CO | 수업 |
+ * | SC | 학교 |
  * | LS | 차시/문제 |
  * | SP | 학생 가입 정보 |
  * | ST | 파일 저장소 |
+ * | TA | 교사 가입 신청 |
  */
 enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: String) {
     // Common
@@ -72,6 +75,23 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
     STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "로그인 계정과 학번이 맞지 않습니다."),
 
+    // School
+    SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
+    SCHOOL_GRADE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "SC002", "이 학교에 없는 학년입니다."),
+    SCHOOL_SYNC_KEY_REQUIRED(HttpStatus.SERVICE_UNAVAILABLE, "SC003", "NEIS 인증키가 없어 학교 목록을 받을 수 없습니다."),
+    SCHOOL_SYNC_IN_PROGRESS(HttpStatus.CONFLICT, "SC004", "학교 목록을 이미 받고 있습니다. 잠시 뒤 다시 시도해 주세요."),
+
     // Storage
     STORAGE_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "ST001", "파일 저장소를 사용할 수 없습니다."),
+
+    // Teacher application
+    TEACHER_APPLICATION_CLOSED(HttpStatus.CONFLICT, "TA001", "이미 처리된 계정입니다. 관리자에게 문의해 주세요."),
+    TEACHER_APPLICATION_NOT_PENDING(HttpStatus.CONFLICT, "TA002", "이 상태의 신청은 처리할 수 없습니다."),
+    TEACHER_APPLICATION_EMAIL_NOT_CONFIRMED(HttpStatus.CONFLICT, "TA003", "이메일 인증을 마치지 않은 신청입니다."),
+    TEACHER_APPLICATION_STUDENT_ACCOUNT(HttpStatus.BAD_REQUEST, "TA004", "학생 계정으로는 교사 가입을 신청할 수 없습니다."),
+    TEACHER_APPLICATION_EMAIL_REQUIRED(HttpStatus.BAD_REQUEST, "TA005", "이메일로 가입한 계정만 신청할 수 있습니다."),
+    TEACHER_APPLICATION_ADMIN_ACCOUNT(HttpStatus.CONFLICT, "TA006", "관리자 계정은 교사로 승인할 수 없습니다."),
+
+    // Admin
+    ADMIN_SELF_ACTION(HttpStatus.BAD_REQUEST, "AD001", "자기 계정에는 할 수 없는 작업입니다."),
 }

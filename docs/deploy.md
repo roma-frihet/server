@@ -178,7 +178,44 @@ for key in db-password supabase-service-role-key; do
 done
 ```
 
-값을 바꿀 때는 `gcloud secrets versions add`로 새 버전을 올리고 다시 배포한다.
+**NEIS 인증키와 학교 동기화 토큰은 GitHub에서 관리한다**(3번의 Environment secrets). 배포할 때 워크플로가 Secret Manager의 `$SERVICE-neis-api-key`, `$SERVICE-school-sync-token`으로 옮기고 Cloud Run은 거기서 읽는다. 값이 바뀐 때만 새 버전을 올린다. 그러려면 배포 계정이 비밀값을 만들고 버전을 올릴 수 있어야 한다(1회).
+
+```bash
+gcloud projects add-iam-policy-binding "$PROJECT_ID" \
+  --member "serviceAccount:$DEPLOYER" --role roles/secretmanager.admin
+```
+
+배포 계정은 이미 Cloud Run을 실행 계정으로 배포할 수 있어, 그 서비스를 통해 비밀값을 읽을 수 있는 셈이다. 그래서 이 권한을 더해도 범위가 크게 넓어지지 않는다.
+
+### 학교 목록 동기화 (운영 메모)
+
+지금은 **관리자 화면에서 수동으로** 돌린다. 배포 직후 한 번, 새 학교가 문을 여는 3월과 9월 초에 한 번씩 누른다. 신설 학교는 대부분 3월 1일에 열고 NEIS 반영이 늦을 수 있으니, 3월 첫 주에 한 번 더 누르면 안전하다. 동기화 뒤에는 목록에 없는 학교를 고를 수 없어서, 누르지 않으면 신설 학교의 교사와 학생이 가입하지 못한다.
+
+자동으로 돌리고 싶어지면 아래 Cloud Scheduler를 설정한다. 한 번에 NEIS를 십여 번만 부르므로 매달보다 매주(`0 4 * * 1`)가 낫다.
+
+### 학교 목록 자동 동기화 (Cloud Scheduler, 선택)
+
+서버는 요청이 없으면 0대로 줄어 서버 안의 스케줄러를 믿을 수 없다. Cloud Scheduler가 매주 월요일 새벽에 동기화 경로를 부른다. 경로는 `X-Sync-Token` 헤더로 막는다. 토큰은 GitHub 시크릿 `SCHOOL_SYNC_TOKEN`이고, 한 번 배포하면 Secret Manager에도 들어가 있다.
+
+```bash
+# 1. SCHOOL_SYNC_TOKEN을 GitHub에 넣고(3번) 한 번 배포한다
+
+# 2. 스케줄러 작업을 만든다. 토큰은 Secret Manager에서 꺼내 쓴다
+URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
+TOKEN=$(gcloud secrets versions access latest --secret "$SERVICE-school-sync-token")
+gcloud scheduler jobs create http "$SERVICE-school-sync" \
+  --location "$REGION" --schedule "0 4 * * 1" --time-zone "Asia/Seoul" \
+  --uri "$URL/api/v1/internal/schools/sync" --http-method POST \
+  --headers "X-Sync-Token=$TOKEN" --attempt-deadline 300s
+unset TOKEN
+
+# 3. 한 번 돌려 본다
+gcloud scheduler jobs run "$SERVICE-school-sync" --location "$REGION"
+```
+
+토큰을 바꾸면 다시 배포한 뒤 스케줄러 작업의 헤더도 바꾼다(`gcloud scheduler jobs update http ... --update-headers`).
+
+배포 직후 학교 목록이 비어 있으면 관리자 화면에서 한 번 동기화한다. 그 전에는 검색이 NEIS를 바로 부른다.
 
 ## 2. Supabase 연결 주소
 
@@ -212,7 +249,16 @@ Settings → Environments → **New environment** → `production`
 | `DB_USERNAME` | `postgres.<project-ref>` |
 | `SUPABASE_URL` | `https://<project-ref>.supabase.co` |
 
-비밀값은 GitHub에 넣지 않고 Secret Manager에만 둔다. Workload Identity Provider 경로와 서비스 계정 이메일은 비밀값이 아니다.
+- **Environment secrets** (Add environment secret):
+
+| 이름 | 값 |
+|---|---|
+| `NEIS_API_KEY` | 교육정보 개방포털(open.neis.go.kr)에서 받은 인증키. 없으면 학교 검색이 한 번에 5건까지만 나온다 |
+| `SCHOOL_SYNC_TOKEN` | 아무도 모르는 긴 임의 문자열. `openssl rand -hex 32`로 만든다. Cloud Scheduler의 매달 동기화에 쓴다 |
+
+터미널에서는 `gh secret set NEIS_API_KEY --env production`처럼 넣는다(값을 물어보고 화면에 남기지 않는다). 배포할 때 Secret Manager로 옮겨지므로 Cloud Run 설정에는 평문으로 남지 않는다. 비어 있으면 그 값만 건너뛰고 배포한다.
+
+DB 비밀번호와 service_role 키는 GitHub에 넣지 않고 Secret Manager에만 둔다(1번). Workload Identity Provider 경로와 서비스 계정 이메일은 비밀값이 아니다.
 
 ## 참고
 
