@@ -178,6 +178,17 @@ for key in db-password supabase-service-role-key; do
 done
 ```
 
+**NEIS 인증키(학교 검색)** 는 키를 받은 뒤 따로 넣는다. 없으면 학교 검색이 한 번에 5건까지만 나온다.
+
+```bash
+read -rsp "$SERVICE-neis-api-key: " value; echo
+printf '%s' "$value" | gcloud secrets create "$SERVICE-neis-api-key" --data-file=-
+gcloud secrets add-iam-policy-binding "$SERVICE-neis-api-key" \
+  --member "serviceAccount:$RUNTIME" --role roles/secretmanager.secretAccessor
+```
+
+비밀값을 만든 뒤에 `deploy.yml`의 `--set-secrets`에 `NEIS_API_KEY=$SERVICE-neis-api-key:latest`를 더한다. 비밀값이 없는데 먼저 더하면 배포가 실패한다.
+
 값을 바꿀 때는 `gcloud secrets versions add`로 새 버전을 올리고 다시 배포한다.
 
 ## 2. Supabase 연결 주소

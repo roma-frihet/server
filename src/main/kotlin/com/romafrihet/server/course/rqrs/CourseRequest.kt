@@ -7,7 +7,8 @@ import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotNull
 import java.util.UUID
 
-private const val MAX_GRADE = 3L
+/** 초등학교까지 받는다. 학교마다의 상한(중·고 3)은 Service가 학교종류로 본다. */
+private const val MAX_GRADE = 6L
 
 class CourseRequest private constructor() {
     @Schema(name = "CourseRequestCreate")

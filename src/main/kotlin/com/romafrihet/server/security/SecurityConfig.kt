@@ -27,6 +27,9 @@ class SecurityConfig(
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, ApiPaths.SCHOOLS_V1)
                 .permitAll()
+                // 학생은 학교 id로 로그인 이메일을 만든 뒤에 계정을 만들므로 고르기도 로그인 전이다.
+                .requestMatchers(HttpMethod.POST, ApiPaths.SCHOOLS_V1)
+                .permitAll()
                 .requestMatchers("${ApiPaths.TEACHER_V1}/**")
                 .hasRole("TEACHER")
                 .requestMatchers("${ApiPaths.ADMIN_V1}/**")

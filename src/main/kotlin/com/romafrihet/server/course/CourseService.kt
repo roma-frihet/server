@@ -25,6 +25,7 @@ class CourseService(
             !courseRepository.existsByUserIdAndGradeAndSubjectId(command.userId, command.grade, command.subjectId),
         ) { ErrorCode.COURSE_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
+        assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
         val subject = subjectRepository.getOrThrow(command.subjectId)
         return toDto(courseRepository.save(Course.create(school, subject, command)))
     }

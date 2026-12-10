@@ -27,6 +27,7 @@ class CourseServiceTest {
     private val school = mockk<School> {
         every { id } returns SCHOOL_ID
         every { name } returns "다원중학교"
+        every { hasGrade(any()) } answers { firstArg<Int>() in 1..3 }
     }
     private val subject = mockk<Subject> {
         every { id } returns SUBJECT_ID

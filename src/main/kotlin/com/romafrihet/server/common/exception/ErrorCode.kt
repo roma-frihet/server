@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus
  * | AU | 인증/인가 |
  * | CL | 반/학생 합류 |
  * | CO | 수업 |
+ * | SC | 학교 |
  * | LS | 차시/문제 |
  * | SP | 학생 가입 정보 |
  * | ST | 파일 저장소 |
@@ -73,6 +74,10 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     STUDENT_NUMBER_DUPLICATED(HttpStatus.CONFLICT, "SP002", "이미 가입한 학번입니다."),
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
     STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "로그인 계정과 학번이 맞지 않습니다."),
+
+    // School
+    SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),
+    SCHOOL_GRADE_OUT_OF_RANGE(HttpStatus.BAD_REQUEST, "SC002", "이 학교에 없는 학년입니다."),
 
     // Storage
     STORAGE_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "ST001", "파일 저장소를 사용할 수 없습니다."),

@@ -63,7 +63,13 @@ class TeacherService(
         return MyPageDto(
             profile =
             profile?.let {
-                MyPageProfileDto(name = it.name, schoolId = requireNotNull(it.school.id), schoolName = it.school.name)
+                MyPageProfileDto(
+                    name = it.name,
+                    schoolId = requireNotNull(it.school.id),
+                    schoolName = it.school.name,
+                    schoolRegion = it.school.region,
+                    schoolKind = it.school.kind,
+                )
             },
             courses =
             courses.map { course ->
