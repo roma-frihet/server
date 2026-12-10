@@ -58,7 +58,8 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
                     }.retrieve()
                     .body(NeisResponse::class.java)
             } catch (e: RestClientException) {
-                logger.warn("NEIS 학교 조회 실패", e)
+                // 예외 메시지에는 KEY가 든 요청 주소가 통째로 들어간다. 예외를 그대로 남기면 키가 로그에 남는다.
+                logger.warn("NEIS 학교 조회 실패 {}: {}", e.javaClass.simpleName, maskKey(e.message))
                 throw BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
             }
         val code = response?.resultCode()
@@ -69,6 +70,8 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
         }
         return response.rows().mapNotNull(Row::toSchool)
     }
+
+    private fun maskKey(message: String?): String = message.orEmpty().replace(KEY_PARAM, "KEY=***")
 
     private class Cached(val schools: List<NeisSchool>, val expiresAt: Instant)
 
@@ -119,6 +122,8 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
     }
 
     private companion object {
+        val KEY_PARAM = Regex("KEY=[^&\"\\s]*")
+
         const val OK = "INFO-000"
         const val NO_DATA = "INFO-200"
 
