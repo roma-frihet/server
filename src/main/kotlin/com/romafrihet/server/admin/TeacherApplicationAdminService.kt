@@ -62,6 +62,10 @@ class TeacherApplicationAdminService(
             }
         // 관리자 자신의 역할을 teacher로 덮어쓰면 관리자 권한을 잃는다.
         assertCheck(userId != command.adminId) { ErrorCode.ADMIN_SELF_ACTION }
+        // 다른 관리자가 이메일 계정으로 신청한 경우도 같다. 역할은 Supabase에만 있어 승인 직전에 확인한다.
+        assertCheck(supabaseAuthClient.findUser(userId).role != ADMIN_ROLE) {
+            ErrorCode.TEACHER_APPLICATION_ADMIN_ACCOUNT
+        }
         supabaseAuthClient.updateRole(userId, TEACHER_ROLE)
         inTransaction {
             val application = teacherApplicationRepository.getOrThrow(command.applicationId)
@@ -104,5 +108,6 @@ class TeacherApplicationAdminService(
 
     private companion object {
         const val TEACHER_ROLE = "teacher"
+        const val ADMIN_ROLE = "admin"
     }
 }

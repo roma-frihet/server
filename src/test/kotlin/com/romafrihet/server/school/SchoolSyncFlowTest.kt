@@ -65,12 +65,12 @@ class SchoolSyncFlowTest : TeacherFlowFixture() {
 
         assertThat(result.closedCount).isEqualTo(1)
         assertThat(schoolRepository.findById(requireNotNull(gone.id)).orElseThrow().isClosed).isTrue()
-        assertThat(schoolService.search("사라질중")).isEmpty()
+        assertThat(schoolService.search("사라질중", false)).isEmpty()
 
         every { neisSchoolClient.fetchAll() } returns others + neisOf(gone)
         sync()
 
-        assertThat(schoolService.search("사라질중").map { it.id }).containsExactly(gone.id)
+        assertThat(schoolService.search("사라질중", false).map { it.id }).containsExactly(gone.id)
     }
 
     @Test
@@ -83,7 +83,7 @@ class SchoolSyncFlowTest : TeacherFlowFixture() {
         val result = sync()
 
         assertThat(result.closedCount).isZero()
-        assertThat(schoolService.search("많은중학교")).isNotEmpty()
+        assertThat(schoolService.search("많은중학교", false)).isNotEmpty()
     }
 
     @Test
@@ -94,7 +94,7 @@ class SchoolSyncFlowTest : TeacherFlowFixture() {
         every { neisSchoolClient.fetchAll() } returns listOf(dawon, contains, prefix, exact)
         sync()
 
-        assertThat(schoolService.search("정렬중학교").map { it.name })
+        assertThat(schoolService.search("정렬중학교", false).map { it.name })
             .containsExactly("정렬중학교", "정렬중학교분교", "가나정렬중학교")
     }
 
@@ -103,7 +103,7 @@ class SchoolSyncFlowTest : TeacherFlowFixture() {
         every { neisSchoolClient.fetchAll() } returns listOf(dawon)
         sync()
 
-        val results = schoolService.search("다원")
+        val results = schoolService.search("다원", false)
 
         assertThat(results.map { it.id }).contains(schoolId)
         verify(exactly = 0) { neisSchoolClient.search(any()) }
@@ -130,6 +130,44 @@ class SchoolSyncFlowTest : TeacherFlowFixture() {
         assertErrorCode(ErrorCode.NOT_FOUND) { schoolService.register(SchoolCommand.Register("B10", "1234567")) }
         assertThat(schoolService.register(SchoolCommand.Register("J10", "7679399")).id).isEqualTo(schoolId)
         verify(exactly = 0) { neisSchoolClient.find(any(), any()) }
+    }
+
+    @Test
+    fun `폐교한 학교도 로그인 화면에서는 찾는다`() {
+        val gone = schoolRepository.save(School.create(neis("폐교로그인중학교"), LocalDateTime.now().minusDays(1)))
+        val others = schoolRepository.findAll().filter { !it.isClosed && it.id != gone.id }.map(::neisOf)
+        every { neisSchoolClient.fetchAll() } returns others
+        sync()
+
+        assertThat(schoolService.search("폐교로그인중", false)).isEmpty()
+        val found = schoolService.search("폐교로그인중", true).single()
+        assertThat(found.id).isEqualTo(gone.id)
+        assertThat(found.isClosed).isTrue()
+    }
+
+    @Test
+    fun `돌고 있는 동기화가 있으면 NEIS를 받기 전에 막고, 오래된 것은 실패로 정리한다`() {
+        schoolSyncRunRepository.save(
+            SchoolSyncRun.start(SchoolCommand.Sync(SchoolSyncTrigger.ADMIN, adminId), LocalDateTime.now()),
+        )
+
+        assertErrorCode(ErrorCode.SCHOOL_SYNC_IN_PROGRESS) { sync() }
+        verify(exactly = 0) { neisSchoolClient.fetchAll() }
+        assertThat(requireNotNull(schoolSyncService.findLatest()).status).isEqualTo(SchoolSyncStatus.RUNNING)
+
+        schoolSyncRunRepository.deleteAll()
+        val stale =
+            schoolSyncRunRepository.save(
+                SchoolSyncRun.start(
+                    SchoolCommand.Sync(SchoolSyncTrigger.ADMIN, adminId),
+                    LocalDateTime.now().minusHours(1),
+                ),
+            )
+        every { neisSchoolClient.fetchAll() } returns listOf(dawon)
+
+        assertThat(sync().status).isEqualTo(SchoolSyncStatus.SUCCEEDED)
+        assertThat(schoolSyncRunRepository.findById(requireNotNull(stale.id)).orElseThrow().status)
+            .isEqualTo(SchoolSyncStatus.FAILED)
     }
 
     @Test
