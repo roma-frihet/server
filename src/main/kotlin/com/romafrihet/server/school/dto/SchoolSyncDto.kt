@@ -12,5 +12,5 @@ data class SchoolSyncDto(
     val closedCount: Int,
     val errorMessage: String?,
     val startedAt: LocalDateTime,
-    val finishedAt: LocalDateTime,
+    val finishedAt: LocalDateTime?,
 )

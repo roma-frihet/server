@@ -187,9 +187,15 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 
 배포 계정은 이미 Cloud Run을 실행 계정으로 배포할 수 있어, 그 서비스를 통해 비밀값을 읽을 수 있는 셈이다. 그래서 이 권한을 더해도 범위가 크게 넓어지지 않는다.
 
-### 학교 목록 매달 동기화 (Cloud Scheduler)
+### 학교 목록 동기화 (운영 메모)
 
-서버는 요청이 없으면 0대로 줄어 서버 안의 스케줄러를 믿을 수 없다. Cloud Scheduler가 매달 1일 새벽에 동기화 경로를 부른다. 경로는 `X-Sync-Token` 헤더로 막는다. 토큰은 GitHub 시크릿 `SCHOOL_SYNC_TOKEN`이고, 한 번 배포하면 Secret Manager에도 들어가 있다.
+지금은 **관리자 화면에서 수동으로** 돌린다. 배포 직후 한 번, 새 학교가 문을 여는 3월과 9월 초에 한 번씩 누른다. 신설 학교는 대부분 3월 1일에 열고 NEIS 반영이 늦을 수 있으니, 3월 첫 주에 한 번 더 누르면 안전하다. 동기화 뒤에는 목록에 없는 학교를 고를 수 없어서, 누르지 않으면 신설 학교의 교사와 학생이 가입하지 못한다.
+
+자동으로 돌리고 싶어지면 아래 Cloud Scheduler를 설정한다. 한 번에 NEIS를 십여 번만 부르므로 매달보다 매주(`0 4 * * 1`)가 낫다.
+
+### 학교 목록 자동 동기화 (Cloud Scheduler, 선택)
+
+서버는 요청이 없으면 0대로 줄어 서버 안의 스케줄러를 믿을 수 없다. Cloud Scheduler가 매주 월요일 새벽에 동기화 경로를 부른다. 경로는 `X-Sync-Token` 헤더로 막는다. 토큰은 GitHub 시크릿 `SCHOOL_SYNC_TOKEN`이고, 한 번 배포하면 Secret Manager에도 들어가 있다.
 
 ```bash
 # 1. SCHOOL_SYNC_TOKEN을 GitHub에 넣고(3번) 한 번 배포한다
@@ -198,7 +204,7 @@ gcloud projects add-iam-policy-binding "$PROJECT_ID" \
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format 'value(status.url)')
 TOKEN=$(gcloud secrets versions access latest --secret "$SERVICE-school-sync-token")
 gcloud scheduler jobs create http "$SERVICE-school-sync" \
-  --location "$REGION" --schedule "0 4 1 * *" --time-zone "Asia/Seoul" \
+  --location "$REGION" --schedule "0 4 * * 1" --time-zone "Asia/Seoul" \
   --uri "$URL/api/v1/internal/schools/sync" --http-method POST \
   --headers "X-Sync-Token=$TOKEN" --attempt-deadline 300s
 unset TOKEN

@@ -32,11 +32,14 @@ class SchoolService(
     private val transactionTemplate = TransactionTemplate(transactionManager)
     private val readOnlyTemplate = TransactionTemplate(transactionManager).apply { isReadOnly = true }
 
-    /** 두 글자보다 짧으면 결과가 너무 많아 찾지 않는다. 폐교한 학교는 검색에서 뺀다. */
-    fun search(keyword: String): List<SchoolSearchDto> {
+    /**
+     * 두 글자보다 짧으면 결과가 너무 많아 찾지 않는다. 폐교한 학교는 기본으로 빼고, includeClosed면 넣는다.
+     * 로그인 화면은 폐교한 학교도 찾아야 한다. 이미 가입한 학생이 학교를 골라야 로그인 이메일을 만들 수 있다.
+     */
+    fun search(keyword: String, includeClosed: Boolean): List<SchoolSearchDto> {
         if (keyword.length < MIN_KEYWORD_LENGTH) return emptyList()
         val live = if (inReadOnly(::isSynced)) null else neisOrNull { neisSchoolClient.search(keyword) }
-        return live?.let(::withSavedIds) ?: findSaved(keyword)
+        return live?.let(::withSavedIds) ?: findSaved(keyword, includeClosed)
     }
 
     /**
@@ -89,6 +92,7 @@ class SchoolService(
                 kind = it.kind,
                 region = it.region,
                 address = it.address,
+                isClosed = false,
             )
         }
     }
@@ -107,8 +111,8 @@ class SchoolService(
 
     private class SavedLookup(val school: SchoolDto?, val synced: Boolean)
 
-    private fun findSaved(keyword: String): List<SchoolSearchDto> = inReadOnly {
-        schoolRepository.findOpenByNameContaining(keyword, PageRequest.of(0, SEARCH_LIMIT)).map(::toSearch)
+    private fun findSaved(keyword: String, includeClosed: Boolean): List<SchoolSearchDto> = inReadOnly {
+        schoolRepository.findByNameContaining(keyword, includeClosed, PageRequest.of(0, SEARCH_LIMIT)).map(::toSearch)
     }
 
     private fun existing(command: SchoolCommand.Register) =
@@ -136,6 +140,7 @@ class SchoolService(
         kind = school.kind,
         region = school.region,
         address = school.address,
+        isClosed = school.isClosed,
     )
 
     private companion object {

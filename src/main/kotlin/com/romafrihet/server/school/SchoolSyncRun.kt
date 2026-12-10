@@ -14,16 +14,11 @@ import jakarta.persistence.Table
 import java.time.LocalDateTime
 import java.util.UUID
 
-/** 학교 목록 동기화 한 번의 결과다. 관리자 화면에 마지막 동기화를 보여 준다. */
+/** 학교 목록 동기화 한 번이다. 시작할 때 RUNNING으로 남기고 끝나면 결과를 채운다. */
 @Entity
 @Table(name = "school_sync_runs")
-class SchoolSyncRun private constructor(
-    trigger: SchoolSyncTrigger,
-    requestedBy: UUID?,
-    status: SchoolSyncStatus,
-    startedAt: LocalDateTime,
-    finishedAt: LocalDateTime,
-) : BaseTimeEntity() {
+class SchoolSyncRun private constructor(trigger: SchoolSyncTrigger, requestedBy: UUID?, startedAt: LocalDateTime) :
+    BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "school_sync_runs_seq")
     @SequenceGenerator(name = "school_sync_runs_seq", sequenceName = "school_sync_runs_seq", allocationSize = 50)
@@ -39,23 +34,23 @@ class SchoolSyncRun private constructor(
         protected set
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 20)
-    var status: SchoolSyncStatus = status
+    @Column(nullable = false, length = 20)
+    var status: SchoolSyncStatus = SchoolSyncStatus.RUNNING
         protected set
 
-    @Column(name = "fetched_count", nullable = false, updatable = false)
+    @Column(name = "fetched_count", nullable = false)
     var fetchedCount: Int = 0
         protected set
 
-    @Column(name = "created_count", nullable = false, updatable = false)
+    @Column(name = "created_count", nullable = false)
     var createdCount: Int = 0
         protected set
 
-    @Column(name = "closed_count", nullable = false, updatable = false)
+    @Column(name = "closed_count", nullable = false)
     var closedCount: Int = 0
         protected set
 
-    @Column(name = "error_message", updatable = false, length = 200)
+    @Column(name = "error_message", length = 200)
     var errorMessage: String? = null
         protected set
 
@@ -63,26 +58,27 @@ class SchoolSyncRun private constructor(
     var startedAt: LocalDateTime = startedAt
         protected set
 
-    @Column(name = "finished_at", nullable = false, updatable = false)
-    var finishedAt: LocalDateTime = finishedAt
+    @Column(name = "finished_at")
+    var finishedAt: LocalDateTime? = null
         protected set
 
-    companion object {
-        fun succeeded(
-            command: SchoolCommand.Sync,
-            counts: SchoolSyncCounts,
-            startedAt: LocalDateTime,
-            now: LocalDateTime,
-        ) = SchoolSyncRun(command.trigger, command.requestedBy, SchoolSyncStatus.SUCCEEDED, startedAt, now).apply {
-            fetchedCount = counts.fetched
-            createdCount = counts.created
-            closedCount = counts.closed
-        }
+    fun succeed(counts: SchoolSyncCounts, now: LocalDateTime) {
+        status = SchoolSyncStatus.SUCCEEDED
+        fetchedCount = counts.fetched
+        createdCount = counts.created
+        closedCount = counts.closed
+        finishedAt = now
+    }
 
-        fun failed(command: SchoolCommand.Sync, message: String, startedAt: LocalDateTime, now: LocalDateTime) =
-            SchoolSyncRun(command.trigger, command.requestedBy, SchoolSyncStatus.FAILED, startedAt, now).apply {
-                errorMessage = message.take(MAX_ERROR_LENGTH)
-            }
+    fun fail(message: String, now: LocalDateTime) {
+        status = SchoolSyncStatus.FAILED
+        errorMessage = message.take(MAX_ERROR_LENGTH)
+        finishedAt = now
+    }
+
+    companion object {
+        fun start(command: SchoolCommand.Sync, now: LocalDateTime) =
+            SchoolSyncRun(command.trigger, command.requestedBy, now)
 
         private const val MAX_ERROR_LENGTH = 200
     }

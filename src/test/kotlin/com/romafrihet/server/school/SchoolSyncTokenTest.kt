@@ -2,7 +2,6 @@ package com.romafrihet.server.school
 
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
-import com.romafrihet.server.school.command.SchoolCommand
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -35,15 +34,16 @@ class SchoolSyncTokenTest {
         verify(exactly = 0) { neisSchoolClient.fetchAll() }
     }
 
+    /** 토큰을 지나면 동기화 시작 검사까지 간다. 이미 돌고 있는 것으로 두어 DB 없이 거기서 멈춘다. */
     @Test
     fun `토큰이 맞으면 스케줄러 동기화로 넘어간다`() {
-        every { neisSchoolClient.fetchAll() } throws BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
+        every { runRepository.findAllByStatusAndStartedAtBefore(any(), any()) } returns emptyList()
+        every { runRepository.existsByStatusAndStartedAtAfter(any(), any()) } returns true
 
         assertThatThrownBy { service.syncByScheduler("secret-token") }
             .isInstanceOfSatisfying(BusinessException::class.java) {
-                assertThat(it.errorCode).isEqualTo(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
+                assertThat(it.errorCode).isEqualTo(ErrorCode.SCHOOL_SYNC_IN_PROGRESS)
             }
-        verify(exactly = 1) { neisSchoolClient.fetchAll() }
-        assertThat(SchoolCommand.Sync(SchoolSyncTrigger.SCHEDULER, null).requestedBy).isNull()
+        verify(exactly = 0) { neisSchoolClient.fetchAll() }
     }
 }

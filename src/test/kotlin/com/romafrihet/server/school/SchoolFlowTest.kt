@@ -57,18 +57,18 @@ class SchoolFlowTest : TeacherFlowFixture() {
         val other = neis(name = "다원초등학교", kind = SchoolKind.ELEMENTARY)
         every { neisSchoolClient.search("다원") } returns listOf(dawonNeis, other)
 
-        val results = schoolService.search("다원")
+        val results = schoolService.search("다원", false)
 
         assertThat(results.map { it.id }).containsExactly(schoolId, null)
         assertThat(results[1].kind).isEqualTo(SchoolKind.ELEMENTARY)
-        assertThat(schoolService.search("다")).isEmpty()
+        assertThat(schoolService.search("다", false)).isEmpty()
     }
 
     @Test
     fun `NEIS가 멈추면 저장한 학교에서 찾는다`() {
         every { neisSchoolClient.search("다원") } throws BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
 
-        assertThat(schoolService.search("다원").map { it.id }).contains(schoolId)
+        assertThat(schoolService.search("다원", false).map { it.id }).contains(schoolId)
     }
 
     @Test

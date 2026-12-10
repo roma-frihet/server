@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
-/** Cloud Scheduler가 매달 부른다. 사용자 토큰이 없으므로 X-Sync-Token으로 막는다. */
+/** Cloud Scheduler가 부른다(설정했을 때만). 사용자 토큰이 없으므로 X-Sync-Token으로 막는다. */
 @Tag(name = "내부 - 학교 목록")
 @RestController
 @RequestMapping("${ApiPaths.INTERNAL_V1}/schools/sync")

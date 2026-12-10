@@ -1,5 +1,8 @@
 package com.romafrihet.server.school
 
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.sun.net.httpserver.HttpServer
@@ -7,6 +10,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.slf4j.LoggerFactory
 import org.springframework.web.client.RestClient
 import java.net.InetSocketAddress
 import java.net.URLDecoder
@@ -171,6 +175,38 @@ class NeisSchoolClientTest {
             }
         val head = """{"head":[{"list_total_count":2003},{"RESULT":{"CODE":"INFO-000"}}]}"""
         return """{"schoolInfo":[$head,{"row":[$rows]}]}"""
+    }
+
+    @Test
+    fun `시간 초과로 실패해도 로그에 API 키를 남기지 않는다`() {
+        val key = "neis-secret-key-123"
+        val keyed =
+            NeisSchoolClient(
+                NeisProperties(
+                    baseUrl = "http://127.0.0.1:${server.address.port}/hub",
+                    apiKey = key,
+                    timeout = Duration.ofMillis(300),
+                ),
+                RestClient.builder(),
+                Clock.systemDefaultZone(),
+            )
+        body = """{"RESULT":{"CODE":"INFO-200"}}"""
+        delay = Duration.ofSeconds(1)
+        val logs = ListAppender<ILoggingEvent>().apply { start() }
+        val logger = LoggerFactory.getLogger(NeisSchoolClient::class.java) as Logger
+        logger.addAppender(logs)
+
+        try {
+            assertUnavailable { keyed.find("J10", "7679399") }
+        } finally {
+            logger.detachAppender(logs)
+        }
+
+        assertThat(logs.list).isNotEmpty()
+        assertThat(logs.list).allSatisfy { event ->
+            assertThat(event.formattedMessage).doesNotContain(key)
+            assertThat(event.throwableProxy).isNull()
+        }
     }
 
     private fun assertUnavailable(block: () -> Unit) {
