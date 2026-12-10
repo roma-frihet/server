@@ -5,6 +5,7 @@ import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.school.School
 import com.romafrihet.server.security.SupabaseAuthClient
+import com.romafrihet.server.security.SupabaseUser
 import com.romafrihet.server.teacher.TeacherApplication
 import com.romafrihet.server.teacher.TeacherApplicationProperties
 import com.romafrihet.server.teacher.TeacherApplicationRepository
@@ -60,6 +61,7 @@ class TeacherApplicationEmailConfirmTest {
         application.markEmailVerified(LocalDateTime.now())
         every { applicationRepository.findById(1) } returns Optional.of(application)
         every { teacherProfileRepository.existsByUserId(applicantId) } returns true
+        every { supabaseAuthClient.findUser(applicantId) } returns SupabaseUser(email = "a@school.kr")
 
         service.approve(AdminCommand.ApproveTeacher(UUID.randomUUID(), 1))
 
