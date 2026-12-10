@@ -88,6 +88,7 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     TEACHER_APPLICATION_EMAIL_NOT_CONFIRMED(HttpStatus.CONFLICT, "TA003", "이메일 인증을 마치지 않은 신청입니다."),
     TEACHER_APPLICATION_STUDENT_ACCOUNT(HttpStatus.BAD_REQUEST, "TA004", "학생 계정으로는 교사 가입을 신청할 수 없습니다."),
     TEACHER_APPLICATION_EMAIL_REQUIRED(HttpStatus.BAD_REQUEST, "TA005", "이메일로 가입한 계정만 신청할 수 있습니다."),
+    TEACHER_APPLICATION_ADMIN_ACCOUNT(HttpStatus.CONFLICT, "TA006", "관리자 계정은 교사로 승인할 수 없습니다."),
 
     // Admin
     ADMIN_SELF_ACTION(HttpStatus.BAD_REQUEST, "AD001", "자기 계정에는 할 수 없는 작업입니다."),
