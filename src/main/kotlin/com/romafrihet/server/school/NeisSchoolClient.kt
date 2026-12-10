@@ -41,18 +41,47 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
         return schools
     }
 
+    /**
+     * 전국 학교를 모두 받는다. 키가 있어야 한 번에 1000건씩 받을 수 있어(키 없이는 5건) 키가 없으면 거절한다.
+     * 한 페이지라도 실패하거나 받은 행 수가 NEIS가 알려 준 전체 수보다 적으면 전체를 실패로 본다.
+     * 일부만 받은 채로 폐교 표시를 하면 멀쩡한 학교가 숨겨진다.
+     * 학교코드가 아직 없는 개교 예정 학교("(가칭)…")는 고를 수 없으므로 버린다.
+     */
+    fun fetchAll(): List<NeisSchool> {
+        if (properties.apiKey.isBlank()) throw BusinessException(ErrorCode.SCHOOL_SYNC_KEY_REQUIRED)
+        val rows = mutableListOf<Row>()
+        var total = 0
+        var page = 1
+        do {
+            val response = request { it.queryParam("pIndex", page).queryParam("pSize", FULL_PAGE_SIZE) }
+            val pageRows = response.rows()
+            total = maxOf(total, response.totalCount())
+            rows += pageRows
+            page++
+        } while (pageRows.size == FULL_PAGE_SIZE && page <= MAX_PAGES)
+        if (rows.size < total) {
+            logger.warn("NEIS 학교 전체 받기가 덜 끝났습니다 received={} total={}", rows.size, total)
+            throw BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
+        }
+        return rows.mapNotNull(Row::toSchool).distinctBy { it.officeCode to it.schoolCode }
+    }
+
     /** 고른 학교를 저장하기 전에 정말 있는 학교인지 다시 본다. 화면이 보낸 이름은 믿지 않는다. */
     fun find(officeCode: String, schoolCode: String): NeisSchool? =
         fetch { it.queryParam("ATPT_OFCDC_SC_CODE", officeCode).queryParam("SD_SCHUL_CODE", schoolCode) }
             .firstOrNull()
 
-    private fun fetch(query: (UriBuilder) -> UriBuilder): List<NeisSchool> {
+    private fun fetch(query: (UriBuilder) -> UriBuilder): List<NeisSchool> =
+        request { query(it.queryParam("pIndex", 1)) }.rows().mapNotNull(Row::toSchool)
+
+    /** 결과가 없으면(INFO-200) 빈 응답이고, 그 밖의 오류 코드나 통신 실패는 SC001이다. */
+    private fun request(query: (UriBuilder) -> UriBuilder): NeisResponse {
         val response =
             try {
                 client
                     .get()
                     .uri {
-                        query(it.path("/schoolInfo").queryParam("Type", "json").queryParam("pIndex", 1))
+                        query(it.path("/schoolInfo").queryParam("Type", "json"))
                             .apply { if (properties.apiKey.isNotBlank()) queryParam("KEY", properties.apiKey) }
                             .build()
                     }.retrieve()
@@ -63,12 +92,12 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
                 throw BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
             }
         val code = response?.resultCode()
-        if (code == NO_DATA) return emptyList()
+        if (code == NO_DATA) return NeisResponse()
         if (code != OK) {
             logger.warn("NEIS 학교 조회 오류 code={}", code)
             throw BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
         }
-        return response.rows().mapNotNull(Row::toSchool)
+        return response
     }
 
     private fun maskKey(message: String?): String = message.orEmpty().replace(KEY_PARAM, "KEY=***")
@@ -85,13 +114,19 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
             result?.code ?: schoolInfo?.firstNotNullOfOrNull { s -> s.head?.firstNotNullOfOrNull { it.result?.code } }
 
         fun rows(): List<Row> = schoolInfo?.flatMap { it.row.orEmpty() }.orEmpty()
+
+        fun totalCount(): Int =
+            schoolInfo?.firstNotNullOfOrNull { s -> s.head?.firstNotNullOfOrNull { it.totalCount } } ?: 0
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Section(val head: List<Head>? = null, val row: List<Row>? = null)
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    private data class Head(@JsonProperty("RESULT") val result: Result? = null)
+    private data class Head(
+        @JsonProperty("RESULT") val result: Result? = null,
+        @JsonProperty("list_total_count") val totalCount: Int? = null,
+    )
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private data class Result(@JsonProperty("CODE") val code: String? = null)
@@ -130,5 +165,11 @@ class NeisSchoolClient(private val properties: NeisProperties, builder: RestClie
         /** 키가 있으면 한 페이지 최대 1000건이지만 가입 화면에서는 위의 몇 개만 본다. */
         const val SEARCH_SIZE = 20
         const val MAX_CACHE_SIZE = 500
+
+        /** NEIS가 한 번에 주는 최대 건수다. */
+        const val FULL_PAGE_SIZE = 1000
+
+        /** 전국 학교가 1만 3천 곳쯤이라 넉넉히 잡은 상한이다. 응답이 이상해도 끝없이 돌지 않게 한다. */
+        const val MAX_PAGES = 50
     }
 }

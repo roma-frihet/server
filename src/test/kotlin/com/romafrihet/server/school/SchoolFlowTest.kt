@@ -11,9 +11,12 @@ import com.romafrihet.server.student.StudentProfileService
 import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.subject.SchoolLevel
 import io.mockk.every
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.LocalDateTime
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
@@ -25,6 +28,13 @@ class SchoolFlowTest : TeacherFlowFixture() {
 
     @MockkBean
     private lateinit var neisSchoolClient: NeisSchoolClient
+
+    @Autowired
+    private lateinit var schoolSyncRunRepository: SchoolSyncRunRepository
+
+    /** 전체 동기화를 한 번이라도 마치면 검색이 DB로 바뀐다. 이 테스트들은 동기화 전 동작을 본다. */
+    @BeforeEach
+    fun clearSyncRuns() = schoolSyncRunRepository.deleteAll()
 
     @Autowired
     private lateinit var studentProfileService: StudentProfileService
@@ -47,31 +57,30 @@ class SchoolFlowTest : TeacherFlowFixture() {
         val other = neis(name = "다원초등학교", kind = SchoolKind.ELEMENTARY)
         every { neisSchoolClient.search("다원") } returns listOf(dawonNeis, other)
 
-        val results = schoolService.search("다원")
+        val results = schoolService.search("다원", false)
 
         assertThat(results.map { it.id }).containsExactly(schoolId, null)
         assertThat(results[1].kind).isEqualTo(SchoolKind.ELEMENTARY)
-        assertThat(schoolService.search("다")).isEmpty()
+        assertThat(schoolService.search("다", false)).isEmpty()
     }
 
     @Test
     fun `NEIS가 멈추면 저장한 학교에서 찾는다`() {
         every { neisSchoolClient.search("다원") } throws BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
 
-        assertThat(schoolService.search("다원").map { it.id }).contains(schoolId)
+        assertThat(schoolService.search("다원", false).map { it.id }).contains(schoolId)
     }
 
     @Test
-    fun `처음 고른 학교는 저장하고 같은 학교를 다시 고르면 같은 id에 이름을 맞춘다`() {
+    fun `처음 고른 학교는 NEIS로 확인해 저장하고 다시 고르면 NEIS를 부르지 않고 같은 id를 준다`() {
         val picked = neis(name = "새학교")
         every { neisSchoolClient.find(picked.officeCode, picked.schoolCode) } returns picked
 
         val first = schoolService.register(SchoolCommand.Register(picked.officeCode, picked.schoolCode))
-        every { neisSchoolClient.find(picked.officeCode, picked.schoolCode) } returns picked.copy(name = "바뀐학교")
         val again = schoolService.register(SchoolCommand.Register(picked.officeCode, picked.schoolCode))
 
         assertThat(again.id).isEqualTo(first.id)
-        assertThat(again.name).isEqualTo("바뀐학교")
+        verify(exactly = 1) { neisSchoolClient.find(picked.officeCode, picked.schoolCode) }
     }
 
     @Test
@@ -88,10 +97,8 @@ class SchoolFlowTest : TeacherFlowFixture() {
     }
 
     @Test
-    fun `NEIS에 없는 코드는 404고 NEIS가 멈춰도 이미 저장한 학교는 돌려준다`() {
+    fun `NEIS에 없는 코드는 404고 이미 저장한 학교는 NEIS 없이 돌려준다`() {
         every { neisSchoolClient.find("B10", "0000000") } returns null
-        every { neisSchoolClient.find("J10", "7679399") } throws
-            BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
         every { neisSchoolClient.find("B10", "1111111") } throws
             BusinessException(ErrorCode.SCHOOL_PROVIDER_UNAVAILABLE)
 
@@ -124,7 +131,9 @@ class SchoolFlowTest : TeacherFlowFixture() {
 
     @Test
     fun `학년 상한은 학교종류를 따른다`() {
-        val elementary = schoolRepository.save(School.create(neis(name = "새초등학교", kind = SchoolKind.ELEMENTARY)))
+        val elementary = schoolRepository.save(
+            School.create(neis(name = "새초등학교", kind = SchoolKind.ELEMENTARY), LocalDateTime.now()),
+        )
         val elementaryId = requireNotNull(elementary.id)
 
         assertThat(courseService.create(CourseCommand.Create(teacherId, elementaryId, 6, subjectId("과학"))).id)
