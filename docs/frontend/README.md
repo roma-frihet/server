@@ -514,7 +514,20 @@ where email = '관리자 이메일';
 - 이미지만 있는 문제는 `content`가 `null`이고 `hasImage`가 `true`입니다. 목록에는 이미지 주소를 싣지 않습니다.
 - 교사 삭제와 같은 규칙입니다. 학생이 푼 기록도 함께 지워지고, 지금 열려 있는 차시의 문제는 지우지 못합니다(`LS024`). 지우기 전에 확인을 받아 주세요.
 
-### 9-6. 학교 목록 동기화
+### 9-6. 학교 목록과 동기화
+
+동기화한 전국 학교를 페이지로 봅니다. 이름, 지역 순이고 학교마다 교사와 학생 수가 붙습니다.
+
+| | API |
+|---|---|
+| 학교 목록 | `GET /api/v1/admin/schools?keyword=&region=&kind=&closed=&page=&size=` |
+| 지역 목록 | `GET /api/v1/admin/schools/regions` → `["강원특별자치도", "경기도", ...]` (region 거르기 선택지) |
+
+- 응답 행: `id`, `name`, `kind`, `region`, `officeName`, `address`, `officeCode`, `schoolCode`, `isClosed`, `syncedAt`, `teacherCount`, `studentCount`. 페이지 정보는 다른 목록과 같은 `pageInfo`입니다.
+- `closed`를 비우면 폐교한 학교도 함께 나옵니다. `true`면 폐교만, `false`면 운영 중만입니다(응답 행의 이름은 `isClosed`).
+- 교사·학생 수로 "실제로 쓰는 학교"를 알아볼 수 있습니다. 학교 이름을 누르면 관리자 교사·학생 목록을 그 학교로 걸러 보여 주면 편합니다(`?school=id`).
+
+**동기화**
 
 NEIS에서 전국 학교를 받아 서버에 맞춥니다. 관리자 화면에서 눌러 돌리고, 5~20초 걸립니다. 자동 동기화(Cloud Scheduler)는 지금 쓰지 않습니다. 배포 직후 한 번, 새 학교가 문을 여는 3월과 9월 초에 한 번씩 누릅니다.
 
