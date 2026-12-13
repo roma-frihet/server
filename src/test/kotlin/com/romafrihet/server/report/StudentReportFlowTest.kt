@@ -2,6 +2,7 @@ package com.romafrihet.server.report
 
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.ErrorCode
+import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.AttemptPhase
 import com.romafrihet.server.lesson.QuestionResult
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
@@ -68,6 +69,26 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         assertThat(only.result).isEqualTo(QuestionResult.WRONG)
         assertThat(only.correctAnswer).isEqualTo("엽록체")
         assertThat(only.questionId).isEqualTo(wrong)
+    }
+
+    @Test
+    fun `NEVER 차시의 틀린 문제는 정답과 해설 없이 남는다`() {
+        val classroomId = joinedClassroom()
+        val wrong = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, wrong, correct = false)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.NEVER)
+        finishLesson(classroomId, 1)
+
+        val only = studentReportService.findWrongQuestions(command(classroomId)).single()
+        val recent = studentReportService.findReport(command(classroomId)).recentWrongQuestions.single()
+
+        listOf(only, recent).forEach {
+            assertThat(it.questionId).isEqualTo(wrong)
+            assertThat(it.result).isEqualTo(QuestionResult.WRONG)
+            assertThat(it.correctAnswer).isNull()
+            assertThat(it.explanation).isNull()
+        }
     }
 
     /** 마감 전에는 정답을 공개하지 않으므로 틀린 문제도 내리지 않는다. */

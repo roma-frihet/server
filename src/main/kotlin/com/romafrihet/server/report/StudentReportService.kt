@@ -96,9 +96,12 @@ class StudentReportService(
         // 마감 전에는 정답을 공개하지 않으므로 마감한 차시만 본다.
         val finished = openings.filter { it.status == LessonStatus.FINISHED }.map(LessonOpening::lessonNumber)
         if (finished.isEmpty()) return emptyList()
+        val hidden =
+            openings.filter { !it.answerReveal.revealsAnswer(it.status) }.map(LessonOpening::lessonNumber).toSet()
         return attemptAnswerRepository
             .findWrongAnswers(command.classroomId, command.userId, finished)
             .map { answer ->
+                val revealed = answer.attempt.lessonNumber !in hidden
                 val correct = answer.question.options.firstOrNull { it.isCorrect }
                 WrongQuestionDto(
                     lessonNumber = answer.attempt.lessonNumber,
@@ -107,8 +110,8 @@ class StudentReportService(
                     questionId = requireNotNull(answer.question.id),
                     content = answer.question.content,
                     result = answer.finalResult,
-                    correctAnswer = correct?.content,
-                    explanation = answer.question.explanation,
+                    correctAnswer = correct?.content.takeIf { revealed },
+                    explanation = answer.question.explanation.takeIf { revealed },
                 )
             }
     }

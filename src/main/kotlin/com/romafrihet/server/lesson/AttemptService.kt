@@ -12,6 +12,7 @@ import com.romafrihet.server.lesson.dto.CurrentQuestionDto
 import com.romafrihet.server.lesson.dto.FinalizedAnswerDto
 import com.romafrihet.server.lesson.dto.LessonResultDto
 import com.romafrihet.server.lesson.dto.LessonResultQuestionDto
+import com.romafrihet.server.lesson.dto.QuestionDto
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -102,7 +103,7 @@ class AttemptService(
 
     /** 마감한 차시만 전체 문제와 정답, 해설을 공개한다. */
     fun findResult(command: AttemptCommand.Query): LessonResultDto {
-        val (questions, answers, hasAttempt) = inTransaction {
+        val snapshot = inTransaction {
             val lesson = load(command.userId, command.classroomId, command.lessonNumber)
             assertCheck(lesson.opening.status == LessonStatus.FINISHED) { ErrorCode.NOT_FOUND }
             val byQuestion =
@@ -110,11 +111,15 @@ class AttemptService(
                     ?.let(attemptAnswerRepository::findAllByAttemptIdOrderByQuestionIndexAsc)
                     .orEmpty()
                     .associateBy { requireNotNull(it.question.id) }
-            Triple(lesson.questions, byQuestion, lesson.attempt != null)
+            ResultSnapshot(lesson.questions, byQuestion, lesson.attempt != null, lesson.opening.answerReveal)
         }
+        val (questions, answers, hasAttempt) = snapshot
+        val answerReveal = snapshot.answerReveal
+        val revealsAnswer = answerReveal.revealsAnswer(LessonStatus.FINISHED)
         val dtos = questionImageUrlResolver.toDtos(questions).associateBy { it.id }
         return LessonResultDto(
             lessonNumber = command.lessonNumber,
+            answerReveal = answerReveal,
             correctCount =
             if (hasAttempt) answers.values.count { it.finalResult == QuestionResult.RIGHT } else null,
             questionCount = questions.size,
@@ -124,16 +129,23 @@ class AttemptService(
                 val answer = answers[questionId]
                 val correct = question.options.firstOrNull { it.isCorrect }
                 LessonResultQuestionDto(
-                    question = dtos.getValue(questionId),
+                    question = dtos.getValue(questionId).let { if (revealsAnswer) it else it.withoutAnswer() },
                     result = answer?.finalResult ?: QuestionResult.NONE,
                     selectedOptionId = answer?.optionId,
                     answerText = answer?.answerText,
-                    correctOptionId = correct?.id,
-                    correctAnswer = correct?.content,
+                    correctOptionId = correct?.id.takeIf { revealsAnswer },
+                    correctAnswer = correct?.content.takeIf { revealsAnswer },
                 )
             },
         )
     }
+
+    private data class ResultSnapshot(
+        val questions: List<Question>,
+        val answers: Map<Long, AttemptAnswer>,
+        val hasAttempt: Boolean,
+        val answerReveal: AnswerReveal,
+    )
 
     private fun <T> inTransaction(block: () -> T): T = requireNotNull(transactionTemplate.execute { block() })
 
@@ -267,3 +279,13 @@ class AttemptService(
         val last: FinalizedAnswerDto?,
     )
 }
+
+/** 주관식 options는 인정 답안 자체라 정답 비공개일 때 함께 비운다. */
+private fun QuestionDto.withoutAnswer(): QuestionDto = copy(
+    explanation = null,
+    options =
+    when (type) {
+        QuestionType.SHORT_ANSWER -> emptyList()
+        QuestionType.MULTIPLE_CHOICE -> options
+    },
+)

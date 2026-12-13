@@ -2,6 +2,7 @@ package com.romafrihet.server.report
 
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.ErrorCode
+import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.Attempt
 import com.romafrihet.server.lesson.AttemptAnswer
 import com.romafrihet.server.lesson.AttemptOverrideService
@@ -48,6 +49,32 @@ class StudentAnswerFlowTest : TeacherFlowFixture() {
         assertThat(answered.options.single { it.isCorrect }.content).isEqualTo("엽록체")
         assertThat(answered.attemptAnswerId).isNotNull()
         assertThat(lesson.answers.last().attemptAnswerId).isNull()
+    }
+
+    @Test
+    fun `정답 비공개 차시여도 교사에게는 정답과 해설이 보인다`() {
+        val classroomId = joinedClassroom()
+        questionService.create(
+            QuestionCommand.Create(
+                userId = teacherId,
+                courseId = courseId,
+                lessonNumber = 1,
+                type = QuestionType.MULTIPLE_CHOICE,
+                content = "광합성이 일어나는 곳은?",
+                imageId = null,
+                timeLimitSec = 30,
+                explanation = "잎의 엽록체에서 일어납니다.",
+                options = listOf(choice("엽록체", correct = true), choice("미토콘드리아")),
+            ),
+        )
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.NEVER)
+        finishLesson(classroomId, 1)
+
+        val answer = answers(classroomId).answers.single()
+
+        assertThat(answer.options.single { it.isCorrect }.content).isEqualTo("엽록체")
+        assertThat(answer.explanation).isEqualTo("잎의 엽록체에서 일어납니다.")
     }
 
     @Test
