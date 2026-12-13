@@ -282,7 +282,7 @@ const actions={
     await actions.loadClassrooms();refresh();
   },
   async pickCourse(el){S.courseId=+el.dataset.id;S.lessonNumber=null;await actions.loadClassrooms();await actions.loadLessons();refresh()},
-  async updateCourseYear(el){const v=prompt('바꿀 학년도 (2000~2100)',el.dataset.year);if(v){await call('teacher','PATCH','/api/v1/teacher/courses/'+el.dataset.id,{schoolYear:+v});await actions.loadCourses()}},
+  async updateCourseYear(el){const v=prompt('바꿀 학년도 (2000~2100)',el.dataset.year);if(v){need(Number.isInteger(+v)?v:null,'학년도는 숫자로 입력하세요.');await call('teacher','PATCH','/api/v1/teacher/courses/'+el.dataset.id,{schoolYear:+v});await actions.loadCourses()}},
   async deleteCourse(el){await call('teacher','DELETE','/api/v1/teacher/courses/'+el.dataset.id);if(S.courseId===+el.dataset.id)S.courseId=null;await actions.loadCourses()},
   async createClassroom(){const d=await call('teacher','POST','/api/v1/teacher/classrooms',{courseId:courseId(),classNo:+$('classNo').value});S.classroomId=d.id;await actions.loadClassrooms()},
   async loadClassrooms(){
