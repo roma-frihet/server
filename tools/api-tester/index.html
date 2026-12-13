@@ -395,7 +395,7 @@ const actions={
   /** 응시 상태 하나로 화면을 그린다. 서버가 다음에 뭘 할 수 있는지 알려 준다. */
   renderAttempt(d){
     $('solveArea').className='';
-    const head=`<p class="muted">${d.nextIndex} / ${d.total}문제 · ${PHASE[d.phase]}${d.correctCount!=null?` · 맞힌 개수 ${d.correctCount}`:d.phase==='DONE'?` · ${REVEAL_NOTE[d.answerReveal]??'맞힌 개수는 공개 전이에요'}`:''}</p>`;
+    const head=`<p class="muted">${d.nextIndex} / ${d.total}문제 · ${PHASE[d.phase]}${d.correctCount!=null?` · 맞힌 개수 ${d.correctCount}`:d.phase==='DONE'?' · 맞힌 개수는 마감 후 공개돼요':''}</p>`;
     const last=d.last?`<div class="q"><b>${d.last.result==null?'제출 완료':RESULT[d.last.result]} ${d.last.questionIndex+1}번 결과${d.last.byTimeout?' (시간 종료)':''}</b>${d.last.result==null&&REVEAL_NOTE[d.answerReveal]?`<p class="muted">${REVEAL_NOTE[d.answerReveal]}</p>`:''}${d.last.correctAnswer?`<p class="muted">정답: ${esc(d.last.correctAnswer)}</p>`:''}${d.last.explanation?`<p class="muted">해설: ${esc(d.last.explanation)}</p>`:''}</div>`:'';
     let body;
     if(d.phase==='DONE')body='<p>다 풀었습니다. 마감하면 결과를 볼 수 있습니다.</p>';
@@ -579,7 +579,7 @@ $('tabs').innerHTML=TABS.map(([id,t])=>`<button data-tab="${id}">${t}</button>`)
 function tab(id){document.querySelectorAll('section').forEach(s=>s.classList.toggle('active',s.id===id));document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))}
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-tab]');if(t)return tab(t.dataset.tab);
-  const a=e.target.closest('[data-act]');if(a&&actions[a.dataset.act])guard(actions[a.dataset.act])(a);
+  const a=e.target.closest('[data-act]');if(a&&a.tagName!=='SELECT'&&actions[a.dataset.act])guard(actions[a.dataset.act])(a);
 });
 document.addEventListener('input',e=>{const i=e.target.dataset.opt;if(i!==undefined)S.options[+i].text=e.target.value});
 document.addEventListener('change',guard(async e=>{

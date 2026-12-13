@@ -101,7 +101,7 @@ class AttemptService(
         snapshot(lesson)
     }.toDto()
 
-    /** 마감한 차시만 전체 문제와 정답, 해설을 공개한다. */
+    /** 마감한 차시만 전체 문제와 결과를 공개한다. 정답 공개 설정이 NEVER면 정답과 해설은 뺀다. */
     fun findResult(command: AttemptCommand.Query): LessonResultDto {
         val snapshot = inTransaction {
             val lesson = load(command.userId, command.classroomId, command.lessonNumber)
