@@ -14,11 +14,20 @@ data class StudentReportDto(
     val grade: Int,
     val subjectName: String,
     val openLesson: OpenLessonDto?,
-    val latestScore: LessonScoreDto?,
-    val scores: List<LessonScoreDto>,
+    val latestScore: StudentReportScoreDto?,
+    val scores: List<StudentReportScoreDto>,
     val totalCorrectCount: Int,
     val totalQuestionCount: Int,
     val recentWrongQuestions: List<WrongQuestionDto>,
+)
+
+/** 학생용 차시 점수다. 반 평균은 교사가 공개한 차시에만 채운다. */
+data class StudentReportScoreDto(
+    val lessonNumber: Int,
+    val correctCount: Int?,
+    val questionCount: Int,
+    val classAverageCorrect: Double?,
+    val isClassAverageVisible: Boolean,
 )
 
 data class OpenLessonDto(

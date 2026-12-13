@@ -16,12 +16,16 @@ class StudentReportFlowTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var studentReportService: StudentReportService
 
+    @Autowired
+    private lateinit var reportService: ReportService
+
     @Test
     fun `리포트는 차시별 내 점수와 반 평균을 함께 내린다`() {
         val classroomId = joinedClassroom()
         val first = createQuestion(lessonNumber = 1)
         openLesson(classroomId, 1)
         submit(classroomId, studentId, first, correct = true)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
 
         val report = studentReportService.findReport(command(classroomId))
 
@@ -29,6 +33,7 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         assertThat(report.subjectName).isEqualTo("과학")
         assertThat(report.scores.single().correctCount).isEqualTo(1)
         assertThat(report.scores.single().classAverageCorrect).isEqualTo(1.0)
+        assertThat(report.scores.single().isClassAverageVisible).isTrue()
         assertThat(report.latestScore?.lessonNumber).isEqualTo(1)
         assertThat(report.totalCorrectCount).isEqualTo(1)
     }
@@ -86,14 +91,90 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         openLesson(classroomId, 1)
         submit(classroomId, studentId, question, correct = false)
         submit(classroomId, other, question, correct = true)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
 
         val report = studentReportService.findReport(command(classroomId))
         val body = StudentReportResponse.Result.of(report).toString()
 
         assertThat(report.scores.single().correctCount).isZero()
         assertThat(report.scores.single().classAverageCorrect).isEqualTo(0.5)
+        assertThat(report.scores.single().isClassAverageVisible).isTrue()
         assertThat(body).doesNotContain("김영희", "20102")
         assertThat(body).doesNotContain(other.toString())
+    }
+
+    @Test
+    fun `공개하지 않은 차시는 반 평균을 내리지 않는다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+
+        val report = studentReportService.findReport(command(classroomId))
+
+        assertThat(report.scores.single().classAverageCorrect).isNull()
+        assertThat(report.scores.single().isClassAverageVisible).isFalse()
+        assertThat(report.latestScore?.classAverageCorrect).isNull()
+        assertThat(report.latestScore?.isClassAverageVisible).isFalse()
+    }
+
+    @Test
+    fun `공개를 끄면 반 평균이 다시 숨겨진다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+        assertThat(studentReportService.findReport(command(classroomId)).latestScore?.classAverageCorrect)
+            .isEqualTo(1.0)
+
+        changeDisclosure(classroomId, 1, isClassAverageVisible = false)
+        assertThat(studentReportService.findReport(command(classroomId)).latestScore?.classAverageCorrect).isNull()
+    }
+
+    @Test
+    fun `공개했지만 응답한 학생이 없으면 평균은 null이고 공개 여부는 true다`() {
+        val classroomId = joinedClassroom()
+        createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+
+        val score = studentReportService.findReport(command(classroomId)).scores.single()
+
+        assertThat(score.classAverageCorrect).isNull()
+        assertThat(score.isClassAverageVisible).isTrue()
+    }
+
+    @Test
+    fun `마감한 차시도 공개하면 반 평균을 내린다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+        finishLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+
+        val score = studentReportService.findReport(command(classroomId)).scores.single()
+
+        assertThat(score.classAverageCorrect).isEqualTo(1.0)
+        assertThat(score.isClassAverageVisible).isTrue()
+    }
+
+    @Test
+    fun `비공개여도 교사 화면의 반 평균은 그대로다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+        val membershipId =
+            requireNotNull(membershipRepository.findAllByClassroomIdOrderByIdAsc(classroomId).single().id)
+
+        val students = reportService.findStudents(ReportCommand.Students(teacherId, classroomId, ""))
+        val detail = reportService.findStudentDetail(ReportCommand.StudentDetail(teacherId, classroomId, membershipId))
+
+        assertThat(students.latestAverageCorrect).isEqualTo(1.0)
+        assertThat(detail.scores.single().classAverageCorrect).isEqualTo(1.0)
     }
 
     @Test

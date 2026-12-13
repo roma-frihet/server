@@ -14,9 +14,9 @@ import com.romafrihet.server.lesson.LessonRepository
 import com.romafrihet.server.lesson.LessonStatus
 import com.romafrihet.server.lesson.QuestionRepository
 import com.romafrihet.server.report.command.ReportCommand
-import com.romafrihet.server.report.dto.LessonScoreDto
 import com.romafrihet.server.report.dto.OpenLessonDto
 import com.romafrihet.server.report.dto.StudentReportDto
+import com.romafrihet.server.report.dto.StudentReportScoreDto
 import com.romafrihet.server.report.dto.WrongQuestionDto
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -48,13 +48,17 @@ class StudentReportService(
         val titles =
             lessonRepository.findAllByCourseIdOrderByLessonNumberAsc(courseId).associate { it.lessonNumber to it.title }
 
+        val visible = openings.associate { it.lessonNumber to it.isClassAverageVisible }
         val scores =
             openedLessons.map { lessonNumber ->
-                LessonScoreDto(
+                val isVisible = visible[lessonNumber] == true
+                StudentReportScoreDto(
                     lessonNumber = lessonNumber,
                     correctCount = mine[lessonNumber]?.takeIf { it.answeredCount > 0 }?.correctCount?.toInt(),
                     questionCount = records.questionCounts[lessonNumber] ?: 0,
-                    classAverageCorrect = classroomProgressCalculator.averageCorrect(allScores, lessonNumber),
+                    classAverageCorrect =
+                    if (isVisible) classroomProgressCalculator.averageCorrect(allScores, lessonNumber) else null,
+                    isClassAverageVisible = isVisible,
                 )
             }
         return StudentReportDto(
