@@ -21,13 +21,14 @@ data class StudentReportDto(
     val recentWrongQuestions: List<WrongQuestionDto>,
 )
 
-/** 학생용 차시 점수다. 반 평균은 교사가 공개한 차시에만 채운다. */
+/** 학생용 차시 점수다. 반 평균은 교사가 공개한 차시에만, 내 점수는 정답 공개 규칙에 맞을 때만 채운다. */
 data class StudentReportScoreDto(
     val lessonNumber: Int,
     val correctCount: Int?,
     val questionCount: Int,
     val classAverageCorrect: Double?,
     val isClassAverageVisible: Boolean,
+    val isScoreVisible: Boolean,
 )
 
 data class OpenLessonDto(

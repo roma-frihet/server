@@ -24,6 +24,9 @@ class StudentReportResponse private constructor() {
         @get:JsonProperty("isClassAverageVisible")
         @field:Schema(description = "false면 classAverageCorrect는 항상 null")
         val isClassAverageVisible: Boolean,
+        @get:JsonProperty("isScoreVisible")
+        @field:Schema(description = "false면 정답 공개 전이라 correctCount는 항상 null. true인데 null이면 미응시")
+        val isScoreVisible: Boolean,
     ) {
         companion object {
             fun of(dto: StudentReportScoreDto) = Score(
@@ -32,6 +35,7 @@ class StudentReportResponse private constructor() {
                 questionCount = dto.questionCount,
                 classAverageCorrect = dto.classAverageCorrect,
                 isClassAverageVisible = dto.isClassAverageVisible,
+                isScoreVisible = dto.isScoreVisible,
             )
         }
     }

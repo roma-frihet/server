@@ -44,7 +44,9 @@ class StudentReportService(
         val openedLessons = openings.map(LessonOpening::lessonNumber).sorted()
         val allScores = records.scores[command.classroomId].orEmpty()
         val mine = allScores[command.userId].orEmpty()
-        val answered = openedLessons.filter { (mine[it]?.answeredCount ?: 0) > 0 }
+        val scoreVisible = openings.associate { it.lessonNumber to it.answerReveal.revealsScore(it.status) }
+        val answered =
+            openedLessons.filter { scoreVisible[it] == true && (mine[it]?.answeredCount ?: 0) > 0 }
         val titles =
             lessonRepository.findAllByCourseIdOrderByLessonNumberAsc(courseId).associate { it.lessonNumber to it.title }
 
@@ -52,13 +54,19 @@ class StudentReportService(
         val scores =
             openedLessons.map { lessonNumber ->
                 val isVisible = visible[lessonNumber] == true
+                val isScoreVisible = scoreVisible[lessonNumber] == true
                 StudentReportScoreDto(
                     lessonNumber = lessonNumber,
-                    correctCount = mine[lessonNumber]?.takeIf { it.answeredCount > 0 }?.correctCount?.toInt(),
+                    correctCount =
+                    mine[lessonNumber]
+                        ?.takeIf { isScoreVisible && it.answeredCount > 0 }
+                        ?.correctCount
+                        ?.toInt(),
                     questionCount = records.questionCounts[lessonNumber] ?: 0,
                     classAverageCorrect =
                     if (isVisible) classroomProgressCalculator.averageCorrect(allScores, lessonNumber) else null,
                     isClassAverageVisible = isVisible,
+                    isScoreVisible = isScoreVisible,
                 )
             }
         return StudentReportDto(

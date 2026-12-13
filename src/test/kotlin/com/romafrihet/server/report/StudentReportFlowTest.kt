@@ -26,7 +26,7 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         val first = createQuestion(lessonNumber = 1)
         openLesson(classroomId, 1)
         submit(classroomId, studentId, first, correct = true)
-        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true, answerReveal = AnswerReveal.IMMEDIATELY)
 
         val report = studentReportService.findReport(command(classroomId))
 
@@ -37,6 +37,99 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         assertThat(report.scores.single().isClassAverageVisible).isTrue()
         assertThat(report.latestScore?.lessonNumber).isEqualTo(1)
         assertThat(report.totalCorrectCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `정답 공개 전인 차시는 내 점수를 숨기고 합계에서 뺀다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+
+        val report = studentReportService.findReport(command(classroomId))
+
+        assertThat(report.scores.single().correctCount).isNull()
+        assertThat(report.scores.single().isScoreVisible).isFalse()
+        assertThat(report.latestScore?.correctCount).isNull()
+        assertThat(report.latestScore?.isScoreVisible).isFalse()
+        assertThat(report.totalCorrectCount).isZero()
+        assertThat(report.totalQuestionCount).isZero()
+    }
+
+    @Test
+    fun `마감하면 내 점수가 보인다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+        finishLesson(classroomId, 1)
+
+        val report = studentReportService.findReport(command(classroomId))
+
+        assertThat(report.scores.single().correctCount).isEqualTo(1)
+        assertThat(report.scores.single().isScoreVisible).isTrue()
+        assertThat(report.totalCorrectCount).isEqualTo(1)
+        assertThat(report.totalQuestionCount).isEqualTo(1)
+    }
+
+    @Test
+    fun `NEVER여도 마감 뒤 내 점수는 보인다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.NEVER)
+        submit(classroomId, studentId, question, correct = true)
+        finishLesson(classroomId, 1)
+
+        val score = studentReportService.findReport(command(classroomId)).scores.single()
+
+        assertThat(score.correctCount).isEqualTo(1)
+        assertThat(score.isScoreVisible).isTrue()
+    }
+
+    @Test
+    fun `IMMEDIATELY면 열린 차시의 내 점수가 바로 보인다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.IMMEDIATELY)
+        submit(classroomId, studentId, question, correct = true)
+
+        val score = studentReportService.findReport(command(classroomId)).scores.single()
+
+        assertThat(score.correctCount).isEqualTo(1)
+        assertThat(score.isScoreVisible).isTrue()
+    }
+
+    @Test
+    fun `점수가 보이는 차시에 응시하지 않으면 correctCount만 null이다`() {
+        val classroomId = joinedClassroom()
+        createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.IMMEDIATELY)
+
+        val score = studentReportService.findReport(command(classroomId)).scores.single()
+
+        assertThat(score.correctCount).isNull()
+        assertThat(score.isScoreVisible).isTrue()
+    }
+
+    @Test
+    fun `숨긴 차시와 보이는 차시가 섞이면 보이는 차시만 합계에 들어간다`() {
+        val classroomId = joinedClassroom()
+        val first = createQuestion(lessonNumber = 1)
+        val second = createQuestion(lessonNumber = 2)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, first, correct = true)
+        finishLesson(classroomId, 1)
+        openLesson(classroomId, 2)
+        submit(classroomId, studentId, second, correct = true)
+
+        val report = studentReportService.findReport(command(classroomId))
+
+        assertThat(report.scores.map { it.isScoreVisible }).containsExactly(true, false)
+        assertThat(report.totalCorrectCount).isEqualTo(1)
+        assertThat(report.totalQuestionCount).isEqualTo(1)
     }
 
     @Test
@@ -112,7 +205,7 @@ class StudentReportFlowTest : TeacherFlowFixture() {
         openLesson(classroomId, 1)
         submit(classroomId, studentId, question, correct = false)
         submit(classroomId, other, question, correct = true)
-        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true, answerReveal = AnswerReveal.IMMEDIATELY)
 
         val report = studentReportService.findReport(command(classroomId))
         val body = StudentReportResponse.Result.of(report).toString()
