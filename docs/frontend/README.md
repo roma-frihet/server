@@ -37,7 +37,7 @@ cd ../Frontend-AI && npm run api:gen
 
 ```
 학교
-└── 수업        교사 한 명 + 학년 + 과목     "2학년 과학"
+└── 수업        교사 한 명 + 학년도 + 학년 + 과목  "2026 2학년 과학"
     ├── 차시     수업에 속한 회차            "1차시 광합성"
     │   └── 문제  차시에 속함. 제한 시간·해설 보유
     └── 반       수업에 속한 교실            "1반", "2반"
@@ -209,7 +209,7 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 
 ### 5-2. 수업과 반 만들기
 
-**수업은 학년 + 과목입니다.** 같은 과목이라도 학년이 다르면 다른 수업입니다. 한 교사가 1학년 공통과학과 2학년 지구과학을 동시에 맡을 수 있습니다.
+**수업은 학년도 + 학년 + 과목입니다.** 같은 과목이라도 학년이 다르면 다른 수업이고, 해가 바뀌면(3월) 같은 학년·과목도 새 수업을 만듭니다. `schoolYear`를 비우면 서울 기준 오늘의 학년도입니다(1~2월은 전년도). 한 교사가 1학년 공통과학과 2학년 지구과학을 동시에 맡을 수 있습니다.
 
 과목은 2022 개정 교육과정 목록에서 고릅니다. 직접 입력이 아니라 **선택**입니다.
 
@@ -220,10 +220,15 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 과목 목록 | `GET /api/v1/teacher/subjects?schoolLevel=MIDDLE` |
 | 수업 생성 | `POST /api/v1/teacher/courses` |
 | 내 수업 목록 | `GET /api/v1/teacher/courses` |
+| 수업 학년도 수정 | `PATCH /api/v1/teacher/courses/{courseId}` |
 | 수업 삭제 | `DELETE /api/v1/teacher/courses/{courseId}` |
 | 반 생성 | `POST /api/v1/teacher/classrooms` |
 | 내 반 목록 | `GET /api/v1/teacher/classrooms` |
 | 반 삭제 | `DELETE /api/v1/teacher/classrooms/{classroomId}` |
+
+수업 학년도 수정의 본문은 `{ "schoolYear": 2027 }`입니다. `schoolYear`는 필수이고 2000~2100만 받습니다(벗어나거나 빠지면 400). 같은 교사에게 같은 학년도·학년·과목의 수업이 이미 있으면 409 `CO001`("같은 학년도에 같은 학년과 과목의 수업이 이미 있습니다.")입니다. 생성도 같은 경우 `CO001`입니다. 지금 값과 같은 학년도로 보내도 오류가 아닙니다. 응답은 수정된 수업 한 건(목록 행과 같은 모양)입니다.
+
+수업 목록과 마이페이지는 `schoolYear` 내림차순 → 학년 → 과목 순이고, 내 반 목록(`/teacher/classrooms`)과 학급 관리 반 목록(summaries)의 각 항목에도 `schoolYear`가 있습니다. 반 목록과 summaries의 순서는 기존과 같습니다.
 
 **삭제하면 안에 있는 것이 함께 사라집니다.** 비어 있지 않아도 지울 수 있습니다.
 
@@ -365,6 +370,8 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 내 가입 정보 | `GET /api/v1/student-profiles/me` |
 | 반 합류 | `POST /api/v1/classroom-memberships` |
 | 내 반 목록 | `GET /api/v1/classroom-memberships` |
+
+내 반 목록의 각 항목에는 `schoolYear`와 `openLessonNumber`(지금 열린 차시, 없으면 `null`)가 있습니다. 순서는 학년도 내림차순, 같은 학년도 안에서는 연결 순입니다. 반 합류 응답도 같은 모양입니다. 반 목록 화면에서 `openLessonNumber`가 있으면 "지금 n차시" 배지를 띄우는 용도입니다. 교사의 반 학생 목록(`GET /api/v1/teacher/classrooms/{classroomId}/memberships`)은 같은 응답 모양을 쓰지만 `openLessonNumber`는 항상 `null`입니다.
 
 **임시 비밀번호 상태** — `GET /api/v1/student-profiles/me`의 `mustChangePassword`가 `true`면 교사가 초기화해 준 상태입니다. 로그인 직후 **비밀번호 변경 화면으로 보내세요.** 바꾸면 자동으로 풀립니다.
 
