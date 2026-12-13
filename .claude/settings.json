@@ -7,7 +7,9 @@
           {
             "type": "command",
             "command": "sh",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-command.sh"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-command.sh"
+            ],
             "timeout": 10
           }
         ]
@@ -18,7 +20,9 @@
           {
             "type": "command",
             "command": "sh",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.sh"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/guard-files.sh"
+            ],
             "timeout": 10
           }
         ]
@@ -31,7 +35,9 @@
           {
             "type": "command",
             "command": "sh",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/format-kotlin.sh"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/format-kotlin.sh"
+            ],
             "timeout": 300
           }
         ]
@@ -43,11 +49,16 @@
           {
             "type": "command",
             "command": "sh",
-            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-check.sh"],
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.claude/hooks/stop-check.sh"
+            ],
             "timeout": 600
           }
         ]
       }
     ]
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true
   }
 }
