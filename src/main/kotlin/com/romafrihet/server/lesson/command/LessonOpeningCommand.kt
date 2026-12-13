@@ -1,5 +1,6 @@
 package com.romafrihet.server.lesson.command
 
+import com.romafrihet.server.lesson.AnswerReveal
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -17,5 +18,13 @@ class LessonOpeningCommand private constructor() {
         val lessonNumber: Int,
         val openAt: OffsetDateTime?,
         val finishAt: OffsetDateTime?,
+    )
+
+    data class ChangeDisclosure(
+        val userId: UUID,
+        val classroomId: Long,
+        val lessonNumber: Int,
+        val isClassAverageVisible: Boolean,
+        val answerReveal: AnswerReveal,
     )
 }

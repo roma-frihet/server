@@ -12,6 +12,7 @@ import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.course.CourseService
 import com.romafrihet.server.course.command.CourseCommand
+import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.Attempt
 import com.romafrihet.server.lesson.AttemptAnswer
 import com.romafrihet.server.lesson.AttemptAnswerRepository
@@ -176,6 +177,24 @@ abstract class TeacherFlowFixture {
 
     protected fun closeLesson(classroomId: Long, lessonNumber: Int) =
         openingService.close(LessonOpeningCommand.Change(teacherId, classroomId, lessonNumber))
+
+    protected fun finishLesson(classroomId: Long, lessonNumber: Int) =
+        openingService.finish(LessonOpeningCommand.Change(teacherId, classroomId, lessonNumber))
+
+    protected fun changeDisclosure(
+        classroomId: Long,
+        lessonNumber: Int,
+        isClassAverageVisible: Boolean = false,
+        answerReveal: AnswerReveal = AnswerReveal.AFTER_FINISH,
+    ) = openingService.changeDisclosure(
+        LessonOpeningCommand.ChangeDisclosure(
+            teacherId,
+            classroomId,
+            lessonNumber,
+            isClassAverageVisible,
+            answerReveal,
+        ),
+    )
 
     protected fun assertErrorCode(errorCode: ErrorCode, block: () -> Unit) {
         assertThatThrownBy(block).isInstanceOfSatisfying(BusinessException::class.java) {

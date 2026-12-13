@@ -221,6 +221,20 @@ class LessonScheduleFlowTest : TeacherFlowFixture() {
         assertThat(statusOf(classroomId, 1).status).isEqualTo(LessonStatus.PLANNED)
     }
 
+    @Test
+    fun `열 시각이 지난 예약은 반영한 뒤 공개 설정을 바꾼다`() {
+        val classroomId = createClassroom()
+        createQuestion(lessonNumber = 1)
+        schedule(classroomId, 1, openAt = inHours(1), finishAt = null)
+        moveToPast(classroomId, "open_at")
+
+        changeDisclosure(classroomId, 1, isClassAverageVisible = true)
+
+        assertThat(statusOf(classroomId, 1).status).isEqualTo(LessonStatus.OPEN)
+        val opening = requireNotNull(lessonOpeningRepository.findByClassroomIdAndLessonNumber(classroomId, 1))
+        assertThat(opening.isClassAverageVisible).isTrue()
+    }
+
     private fun inHours(hours: Long): OffsetDateTime = OffsetDateTime.now().plusHours(hours)
 
     private fun schedule(classroomId: Long, lessonNumber: Int, openAt: OffsetDateTime?, finishAt: OffsetDateTime?) =

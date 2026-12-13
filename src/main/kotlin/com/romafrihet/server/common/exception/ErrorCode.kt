@@ -68,6 +68,7 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     // 푼 기록이 있어도 지울 수 있지만, 지금 풀고 있는 학생이 있으면 막는다. 문제가 사라지면 그 학생의
     // next_index와 문제 수가 어긋나 남은 문제를 건너뛰게 된다. 마감한 뒤에는 지울 수 있다.
     LESSON_OPEN_NOW(HttpStatus.CONFLICT, "LS024", "지금 열려 있는 차시입니다. 마감한 뒤에 지워 주세요."),
+    LESSON_NEVER_OPENED(HttpStatus.CONFLICT, "LS025", "아직 연 적 없는 차시입니다."),
 
     // Student profile
     STUDENT_PROFILE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SP001", "이미 가입 정보를 저장했습니다."),
