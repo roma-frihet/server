@@ -13,7 +13,7 @@ interface ClassroomMembershipRepository : JpaRepository<ClassroomMembership, Lon
     fun findAllByClassroomIdOrderByIdAsc(classroomId: Long): List<ClassroomMembership>
 
     @EntityGraph(attributePaths = ["classroom.course"])
-    fun findAllByUserIdOrderByIdAsc(userId: UUID): List<ClassroomMembership>
+    fun findAllByUserIdOrderByClassroomCourseSchoolYearDescIdAsc(userId: UUID): List<ClassroomMembership>
 
     /** 한 수업에는 한 번만 연결한다. 반이 달라도 같은 수업이면 다시 넣을 수 없다. */
     fun existsByClassroomCourseIdAndUserId(courseId: Long, userId: UUID): Boolean
