@@ -38,6 +38,22 @@ class CourseService(
         return toDto(courseRepository.save(Course.create(school, subject, command, schoolYear)))
     }
 
+    @Transactional
+    fun update(command: CourseCommand.Update): CourseDto {
+        val course = courseRepository.getOwned(command.courseId, command.userId)
+        assertCheck(
+            !courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+                command.userId,
+                command.schoolYear,
+                course.grade,
+                requireNotNull(course.subject.id),
+                command.courseId,
+            ),
+        ) { ErrorCode.COURSE_DUPLICATED }
+        course.update(command)
+        return toDto(course)
+    }
+
     fun findAll(userId: UUID): List<CourseDto> =
         courseRepository.findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId).map(::toDto)
 

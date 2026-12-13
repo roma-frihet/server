@@ -23,5 +23,24 @@ class CourseFlowTest : TeacherFlowFixture() {
         assertErrorCode(ErrorCode.COURSE_DUPLICATED) { courseService.create(command(2026)) }
     }
 
+    @Test
+    fun `학년도를 바꾸면 목록에 반영된다`() {
+        val course = courseService.create(command(2026))
+
+        courseService.update(CourseCommand.Update(teacherId, course.id, 2027))
+
+        assertThat(courseService.findAll(teacherId).single().schoolYear).isEqualTo(2027)
+    }
+
+    @Test
+    fun `바꾼 학년도에 같은 수업이 있으면 CO001이다`() {
+        courseService.create(command(2026))
+        val next = courseService.create(command(2027))
+
+        assertErrorCode(ErrorCode.COURSE_DUPLICATED) {
+            courseService.update(CourseCommand.Update(teacherId, next.id, 2026))
+        }
+    }
+
     private fun command(schoolYear: Int) = CourseCommand.Create(teacherId, schoolId, 2, subjectId("과학"), schoolYear)
 }

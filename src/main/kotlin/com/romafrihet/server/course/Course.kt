@@ -48,6 +48,10 @@ class Course private constructor(userId: UUID, school: School, schoolYear: Int, 
     var subject: Subject = subject
         protected set
 
+    fun update(command: CourseCommand.Update) {
+        schoolYear = command.schoolYear
+    }
+
     companion object {
         fun create(school: School, subject: Subject, command: CourseCommand.Create, schoolYear: Int): Course = Course(
             userId = command.userId,

@@ -50,6 +50,32 @@ class CourseRepositoryTest(
     }
 
     @Test
+    fun `중복 검사에서 자기 자신은 빼고 본다`() {
+        val later = saveCourse(schoolYear = 2027)
+        val earlier = saveCourse(schoolYear = 2026)
+        val subjectId = requireNotNull(earlier.subject.id)
+
+        assertThat(
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+                teacherId,
+                2026,
+                2,
+                subjectId,
+                requireNotNull(earlier.id),
+            ),
+        ).isFalse()
+        assertThat(
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+                teacherId,
+                2026,
+                2,
+                subjectId,
+                requireNotNull(later.id),
+            ),
+        ).isTrue()
+    }
+
+    @Test
     fun `같은 학년도에 같은 학년과 과목은 저장할 수 없다`() {
         saveCourse(schoolYear = 2026)
 

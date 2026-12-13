@@ -11,4 +11,6 @@ class CourseCommand private constructor() {
         val subjectId: Long,
         val schoolYear: Int? = null,
     )
+
+    data class Update(val userId: UUID, val courseId: Long, val schoolYear: Int)
 }

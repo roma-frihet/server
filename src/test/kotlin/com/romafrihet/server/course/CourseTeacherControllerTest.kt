@@ -1,6 +1,7 @@
 package com.romafrihet.server.course
 
 import com.ninjasquad.springmockk.MockkBean
+import com.romafrihet.server.course.command.CourseCommand
 import com.romafrihet.server.course.dto.CourseDto
 import com.romafrihet.server.security.SecurityConfig
 import com.romafrihet.server.security.SecurityErrorHandlers
@@ -63,6 +64,51 @@ class CourseTeacherControllerTest(@Autowired private val mvc: MockMvcTester) {
         assertThat(post("""{"schoolId":1,"grade":2,"subjectId":3,"schoolYear":2101}""")).hasStatus(400)
     }
 
+    @Test
+    fun `학년도를 바꾸면 바뀐 수업을 돌려준다`() {
+        val teacherId = UUID.randomUUID()
+        every { jwtDecoder.decode(TOKEN) } returns teacherJwt(teacherId)
+        every { courseService.update(any()) } returns COURSE.copy(schoolYear = 2027)
+
+        assertThat(patch(5, """{"schoolYear":2027}"""))
+            .hasStatus(200)
+            .bodyText()
+            .contains("\"schoolYear\":2027")
+        verify { courseService.update(CourseCommand.Update(teacherId, 5, 2027)) }
+    }
+
+    @Test
+    fun `학년도 수정의 경계값 2000과 2100은 받는다`() {
+        every { jwtDecoder.decode(TOKEN) } returns teacherJwt()
+        every { courseService.update(any()) } returns COURSE
+
+        assertThat(patch(5, """{"schoolYear":2000}""")).hasStatus(200)
+        assertThat(patch(5, """{"schoolYear":2100}""")).hasStatus(200)
+    }
+
+    @Test
+    fun `학년도가 없거나 null이면 막는다`() {
+        every { jwtDecoder.decode(TOKEN) } returns teacherJwt()
+
+        assertThat(patch(5, "{}")).hasStatus(400)
+        assertThat(patch(5, """{"schoolYear":null}""")).hasStatus(400)
+    }
+
+    @Test
+    fun `학년도 수정이 범위를 벗어나면 막는다`() {
+        every { jwtDecoder.decode(TOKEN) } returns teacherJwt()
+
+        assertThat(patch(5, """{"schoolYear":1999}""")).hasStatus(400)
+        assertThat(patch(5, """{"schoolYear":2101}""")).hasStatus(400)
+    }
+
+    private fun patch(courseId: Long, body: String) = mvc
+        .patch()
+        .uri("/api/v1/teacher/courses/$courseId")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body)
+
     private fun post(body: String) = mvc
         .post()
         .uri("/api/v1/teacher/courses")
@@ -70,10 +116,10 @@ class CourseTeacherControllerTest(@Autowired private val mvc: MockMvcTester) {
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
 
-    private fun teacherJwt(): Jwt = Jwt
+    private fun teacherJwt(userId: UUID = UUID.randomUUID()): Jwt = Jwt
         .withTokenValue(TOKEN)
         .header("alg", "HS256")
-        .subject(UUID.randomUUID().toString())
+        .subject(userId.toString())
         .issuedAt(Instant.now())
         .expiresAt(Instant.now().plusSeconds(60))
         .claims { it["app_metadata"] = mapOf("role" to "teacher") }

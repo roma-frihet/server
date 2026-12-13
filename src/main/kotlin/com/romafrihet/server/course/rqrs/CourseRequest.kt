@@ -34,4 +34,18 @@ class CourseRequest private constructor() {
             schoolYear = schoolYear,
         )
     }
+
+    @Schema(name = "CourseRequestUpdate")
+    data class Update(
+        @field:NotNull
+        @field:Min(SchoolYear.MIN.toLong())
+        @field:Max(SchoolYear.MAX.toLong())
+        val schoolYear: Int?,
+    ) {
+        fun toCommand(userId: UUID, courseId: Long) = CourseCommand.Update(
+            userId = userId,
+            courseId = courseId,
+            schoolYear = requireNotNull(schoolYear),
+        )
+    }
 }

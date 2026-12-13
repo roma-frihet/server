@@ -115,6 +115,77 @@ class CourseServiceTest {
             .isEqualTo(ErrorCode.NOT_FOUND)
     }
 
+    @Test
+    fun `수업의 학년도를 바꾼다`() {
+        val course = course(2026)
+        every { courseRepository.findByIdAndUserId(COURSE_ID, teacherId) } returns course
+        givenNoOtherDuplicate(2027)
+
+        val result = service.update(CourseCommand.Update(teacherId, COURSE_ID, 2027))
+
+        assertThat(result.schoolYear).isEqualTo(2027)
+        assertThat(course.schoolYear).isEqualTo(2027)
+        verify(exactly = 0) { courseRepository.save(any()) }
+    }
+
+    @Test
+    fun `같은 학년도로 바꾸면 그대로 성공한다`() {
+        every { courseRepository.findByIdAndUserId(COURSE_ID, teacherId) } returns course(2026)
+        givenNoOtherDuplicate(2026)
+
+        val result = service.update(CourseCommand.Update(teacherId, COURSE_ID, 2026))
+
+        assertThat(result.schoolYear).isEqualTo(2026)
+    }
+
+    @Test
+    fun `바꾼 학년도에 같은 학년과 과목의 수업이 있으면 거절한다`() {
+        every { courseRepository.findByIdAndUserId(COURSE_ID, teacherId) } returns course(2026)
+        every {
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+                teacherId,
+                2027,
+                2,
+                SUBJECT_ID,
+                COURSE_ID,
+            )
+        } returns true
+
+        assertThatThrownBy { service.update(CourseCommand.Update(teacherId, COURSE_ID, 2027)) }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.COURSE_DUPLICATED)
+    }
+
+    @Test
+    fun `다른 교사의 수업은 바꿀 수 없다`() {
+        every { courseRepository.findByIdAndUserId(COURSE_ID, teacherId) } returns null
+
+        assertThatThrownBy { service.update(CourseCommand.Update(teacherId, COURSE_ID, 2027)) }
+            .isInstanceOf(BusinessException::class.java)
+            .extracting("errorCode")
+            .isEqualTo(ErrorCode.NOT_FOUND)
+    }
+
+    private fun course(schoolYear: Int): Course {
+        val command = CourseCommand.Create(teacherId, SCHOOL_ID, 2, SUBJECT_ID)
+        return Course.create(school, subject, command, schoolYear).apply {
+            ReflectionTestUtils.setField(this, "id", COURSE_ID)
+        }
+    }
+
+    private fun givenNoOtherDuplicate(schoolYear: Int) {
+        every {
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+                teacherId,
+                schoolYear,
+                2,
+                SUBJECT_ID,
+                COURSE_ID,
+            )
+        } returns false
+    }
+
     private fun givenNoDuplicate() {
         every {
             courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectId(teacherId, 2026, 2, SUBJECT_ID)

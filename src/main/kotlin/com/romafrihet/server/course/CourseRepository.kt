@@ -18,6 +18,14 @@ interface CourseRepository : JpaRepository<Course, Long> {
         subjectId: Long,
     ): Boolean
 
+    fun existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+        userId: UUID,
+        schoolYear: Int,
+        grade: Int,
+        subjectId: Long,
+        id: Long,
+    ): Boolean
+
     @EntityGraph(attributePaths = ["school", "subject"])
     fun findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId: UUID): List<Course>
 
