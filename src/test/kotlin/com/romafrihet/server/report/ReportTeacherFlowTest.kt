@@ -2,6 +2,7 @@ package com.romafrihet.server.report
 
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.ErrorCode
+import com.romafrihet.server.course.SchoolYear
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.report.command.ReportCommand
 import com.romafrihet.server.teacher.TeacherService
@@ -10,9 +11,13 @@ import com.romafrihet.server.teacher.rqrs.TeacherResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.Clock
 import java.util.UUID
 
 class ReportTeacherFlowTest : TeacherFlowFixture() {
+    @Autowired
+    private lateinit var clock: Clock
+
     @Autowired
     private lateinit var reportService: ReportService
 
@@ -84,6 +89,7 @@ class ReportTeacherFlowTest : TeacherFlowFixture() {
         val myPage = teacherService.findMyPage(teacherId)
         assertThat(myPage.profile?.name).isEqualTo("김선생")
         assertThat(myPage.courses.first { it.id == courseId }.lessonCount).isEqualTo(LESSON_COUNT)
+        assertThat(myPage.courses).allSatisfy { assertThat(it.schoolYear).isEqualTo(SchoolYear.current(clock)) }
 
         teacherService.deleteCourse(TeacherCommand.DeleteCourse(teacherId, emptyCourse))
         assertThat(teacherService.findMyPage(teacherId).courses.map { it.id }).doesNotContain(emptyCourse)

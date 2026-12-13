@@ -132,7 +132,7 @@ class AttemptRepositoryTest(
             .single { it.name == "과학" }
         val command =
             CourseCommand.Create(teacherId, requireNotNull(school.id), 2, requireNotNull(subject.id))
-        courseRepository.saveAndFlush(Course.create(school, subject, command))
+        courseRepository.saveAndFlush(Course.create(school, subject, command, schoolYear = 2026))
     }
 
     private fun course(): Course = courseCache

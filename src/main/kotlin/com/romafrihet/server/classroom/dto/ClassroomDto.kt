@@ -5,6 +5,7 @@ import java.time.LocalDateTime
 data class ClassroomDto(
     val id: Long,
     val courseId: Long,
+    val schoolYear: Int,
     val grade: Int,
     val subjectName: String,
     val classNo: Int,

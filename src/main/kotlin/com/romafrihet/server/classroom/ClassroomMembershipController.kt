@@ -33,6 +33,7 @@ class ClassroomMembershipController(private val classroomMembershipService: Clas
     @Operation(
         operationId = "findMyClassrooms",
         summary = "내 합류 요청과 소속 반 목록",
+        description = "학년도 최신순이고 같은 학년도 안에서는 연결 순입니다. openLessonNumber는 지금 열린 차시이고 없으면 null입니다.",
     )
     @GetMapping
     fun findMine(): List<ClassroomMembershipResponse.Result> =

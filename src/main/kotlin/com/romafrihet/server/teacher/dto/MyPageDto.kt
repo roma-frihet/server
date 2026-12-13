@@ -14,6 +14,7 @@ data class MyPageProfileDto(
 
 data class MyPageCourseDto(
     val id: Long,
+    val schoolYear: Int,
     val grade: Int,
     val subjectId: Long,
     val subjectName: String,

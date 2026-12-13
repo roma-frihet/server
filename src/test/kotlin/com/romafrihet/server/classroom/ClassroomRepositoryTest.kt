@@ -82,7 +82,7 @@ class ClassroomRepositoryTest(
             .findAllBySchoolLevelOrderByDisplayOrderAsc(SchoolLevel.MIDDLE)
             .single { it.name == "과학" }
         val command = CourseCommand.Create(userId, requireNotNull(school.id), grade, requireNotNull(subject.id))
-        return courseRepository.saveAndFlush(Course.create(school, subject, command))
+        return courseRepository.saveAndFlush(Course.create(school, subject, command, schoolYear = 2026))
     }
 
     private fun saveClassroom(courseId: Long, classNo: Int): Classroom {
