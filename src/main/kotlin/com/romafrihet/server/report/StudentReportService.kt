@@ -44,17 +44,16 @@ class StudentReportService(
         val openedLessons = openings.map(LessonOpening::lessonNumber).sorted()
         val allScores = records.scores[command.classroomId].orEmpty()
         val mine = allScores[command.userId].orEmpty()
-        val scoreVisible = openings.associate { it.lessonNumber to it.answerReveal.revealsScore(it.status) }
-        val answered =
-            openedLessons.filter { scoreVisible[it] == true && (mine[it]?.answeredCount ?: 0) > 0 }
+        // 마감 전에는 정답을 공개하지 않으므로 점수와 반 평균도 마감한 차시만 보여 준다.
+        val finished =
+            openings.filter { it.status == LessonStatus.FINISHED }.map(LessonOpening::lessonNumber).toSet()
+        val answered = openedLessons.filter { it in finished && (mine[it]?.answeredCount ?: 0) > 0 }
         val titles =
             lessonRepository.findAllByCourseIdOrderByLessonNumberAsc(courseId).associate { it.lessonNumber to it.title }
 
-        val visible = openings.associate { it.lessonNumber to it.isClassAverageVisible }
         val scores =
             openedLessons.map { lessonNumber ->
-                val isVisible = visible[lessonNumber] == true
-                val isScoreVisible = scoreVisible[lessonNumber] == true
+                val isScoreVisible = lessonNumber in finished
                 StudentReportScoreDto(
                     lessonNumber = lessonNumber,
                     correctCount =
@@ -64,8 +63,7 @@ class StudentReportService(
                         ?.toInt(),
                     questionCount = records.questionCounts[lessonNumber] ?: 0,
                     classAverageCorrect =
-                    if (isVisible) classroomProgressCalculator.averageCorrect(allScores, lessonNumber) else null,
-                    isClassAverageVisible = isVisible,
+                    if (isScoreVisible) classroomProgressCalculator.averageCorrect(allScores, lessonNumber) else null,
                     isScoreVisible = isScoreVisible,
                 )
             }
@@ -104,12 +102,9 @@ class StudentReportService(
         // 마감 전에는 정답을 공개하지 않으므로 마감한 차시만 본다.
         val finished = openings.filter { it.status == LessonStatus.FINISHED }.map(LessonOpening::lessonNumber)
         if (finished.isEmpty()) return emptyList()
-        val hidden =
-            openings.filter { !it.answerReveal.revealsAnswer(it.status) }.map(LessonOpening::lessonNumber).toSet()
         return attemptAnswerRepository
             .findWrongAnswers(command.classroomId, command.userId, finished)
             .map { answer ->
-                val revealed = answer.attempt.lessonNumber !in hidden
                 val correct = answer.question.options.firstOrNull { it.isCorrect }
                 WrongQuestionDto(
                     lessonNumber = answer.attempt.lessonNumber,
@@ -118,8 +113,8 @@ class StudentReportService(
                     questionId = requireNotNull(answer.question.id),
                     content = answer.question.content,
                     result = answer.finalResult,
-                    correctAnswer = correct?.content.takeIf { revealed },
-                    explanation = answer.question.explanation.takeIf { revealed },
+                    correctAnswer = correct?.content,
+                    explanation = answer.question.explanation,
                 )
             }
     }

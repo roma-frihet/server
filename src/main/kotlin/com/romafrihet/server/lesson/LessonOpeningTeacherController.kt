@@ -67,21 +67,6 @@ class LessonOpeningTeacherController(private val lessonOpeningService: LessonOpe
     ) = lessonOpeningService.schedule(request.toCommand(getUserId(), classroomId, lessonNumber))
 
     @Operation(
-        operationId = "changeLessonDisclosure",
-        summary = "공개 설정",
-        description =
-        "학생에게 반 평균을 보여 줄지, 정답을 언제 보여 줄지 정합니다. 연 적 있는 차시만 바꿀 수 있습니다. " +
-            "기본은 반 평균 비공개, 정답 마감 후 공개입니다.",
-    )
-    @PutMapping("/classrooms/{classroomId}/lessons/{lessonNumber}/disclosure")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun changeDisclosure(
-        @PathVariable classroomId: Long,
-        @PathVariable lessonNumber: Int,
-        @Valid @RequestBody request: LessonOpeningRequest.Disclosure,
-    ) = lessonOpeningService.changeDisclosure(request.toCommand(getUserId(), classroomId, lessonNumber))
-
-    @Operation(
         operationId = "cancelLessonSchedule",
         summary = "예약 취소",
     )

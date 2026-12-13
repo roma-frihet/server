@@ -12,7 +12,6 @@ import com.romafrihet.server.lesson.dto.CurrentQuestionDto
 import com.romafrihet.server.lesson.dto.FinalizedAnswerDto
 import com.romafrihet.server.lesson.dto.LessonResultDto
 import com.romafrihet.server.lesson.dto.LessonResultQuestionDto
-import com.romafrihet.server.lesson.dto.QuestionDto
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -101,9 +100,9 @@ class AttemptService(
         snapshot(lesson)
     }.toDto()
 
-    /** 마감한 차시만 전체 문제와 결과를 공개한다. 정답 공개 설정이 NEVER면 정답과 해설은 뺀다. */
+    /** 마감한 차시만 전체 문제와 정답, 해설을 공개한다. */
     fun findResult(command: AttemptCommand.Query): LessonResultDto {
-        val snapshot = inTransaction {
+        val (questions, answers, hasAttempt) = inTransaction {
             val lesson = load(command.userId, command.classroomId, command.lessonNumber)
             assertCheck(lesson.opening.status == LessonStatus.FINISHED) { ErrorCode.NOT_FOUND }
             val byQuestion =
@@ -111,15 +110,11 @@ class AttemptService(
                     ?.let(attemptAnswerRepository::findAllByAttemptIdOrderByQuestionIndexAsc)
                     .orEmpty()
                     .associateBy { requireNotNull(it.question.id) }
-            ResultSnapshot(lesson.questions, byQuestion, lesson.attempt != null, lesson.opening.answerReveal)
+            Triple(lesson.questions, byQuestion, lesson.attempt != null)
         }
-        val (questions, answers, hasAttempt) = snapshot
-        val answerReveal = snapshot.answerReveal
-        val revealsAnswer = answerReveal.revealsAnswer(LessonStatus.FINISHED)
         val dtos = questionImageUrlResolver.toDtos(questions).associateBy { it.id }
         return LessonResultDto(
             lessonNumber = command.lessonNumber,
-            answerReveal = answerReveal,
             correctCount =
             if (hasAttempt) answers.values.count { it.finalResult == QuestionResult.RIGHT } else null,
             questionCount = questions.size,
@@ -129,23 +124,16 @@ class AttemptService(
                 val answer = answers[questionId]
                 val correct = question.options.firstOrNull { it.isCorrect }
                 LessonResultQuestionDto(
-                    question = dtos.getValue(questionId).let { if (revealsAnswer) it else it.withoutAnswer() },
+                    question = dtos.getValue(questionId),
                     result = answer?.finalResult ?: QuestionResult.NONE,
                     selectedOptionId = answer?.optionId,
                     answerText = answer?.answerText,
-                    correctOptionId = correct?.id.takeIf { revealsAnswer },
-                    correctAnswer = correct?.content.takeIf { revealsAnswer },
+                    correctOptionId = correct?.id,
+                    correctAnswer = correct?.content,
                 )
             },
         )
     }
-
-    private data class ResultSnapshot(
-        val questions: List<Question>,
-        val answers: Map<Long, AttemptAnswer>,
-        val hasAttempt: Boolean,
-        val answerReveal: AnswerReveal,
-    )
 
     private fun <T> inTransaction(block: () -> T): T = requireNotNull(transactionTemplate.execute { block() })
 
@@ -190,10 +178,7 @@ class AttemptService(
         val phase = attempt?.phase ?: AttemptPhase.READY
         val nextIndex = attempt?.nextIndex ?: 0
         val finalized = answers.filter { it.isFinalized }
-        val reveal = lesson.opening.answerReveal
-        val status = lesson.opening.status
-        val revealsScore = reveal.revealsScore(status)
-        val revealsAnswer = reveal.revealsAnswer(status)
+        val isFinished = lesson.opening.status == LessonStatus.FINISHED
         val current =
             answers
                 .firstOrNull { !it.isFinalized && it.questionIndex == nextIndex }
@@ -205,34 +190,33 @@ class AttemptService(
             nextTimeLimitSec = lesson.questions.getOrNull(nextIndex)?.timeLimitSec,
             correctCount =
             if (phase == AttemptPhase.DONE &&
-                revealsScore
+                isFinished
             ) {
                 finalized.count { it.finalResult == QuestionResult.RIGHT }
             } else {
                 null
             },
-            answerReveal = reveal,
             currentQuestion = current?.question,
             currentIndex = current?.questionIndex,
             remainingMillis = current?.remainingMillis(LocalDateTime.now(clock)),
             draftOptionId = current?.optionId,
             draftText = current?.answerText,
-            last = finalized.maxByOrNull { it.questionIndex }?.let { toFinalized(it, revealsScore, revealsAnswer) },
+            last = finalized.maxByOrNull { it.questionIndex }?.let { toFinalized(it, isFinished) },
         )
     }
 
-    /** 정답과 해설은 확정된 뒤에도 공개 설정이 허용할 때만 나간다. 내가 낸 답은 항상 나간다. */
-    private fun toFinalized(answer: AttemptAnswer, revealsScore: Boolean, revealsAnswer: Boolean): FinalizedAnswerDto {
-        val correct = answer.question.options.firstOrNull { it.isCorrect }
+    /** 채점 결과와 정답, 해설은 차시를 마감한 뒤에만 나간다. 내가 낸 답은 항상 나간다. */
+    private fun toFinalized(answer: AttemptAnswer, isFinished: Boolean): FinalizedAnswerDto {
+        val correct = answer.question.options.firstOrNull { it.isCorrect }.takeIf { isFinished }
         return FinalizedAnswerDto(
             questionIndex = answer.questionIndex,
-            result = answer.finalResult.takeIf { revealsScore },
+            result = answer.finalResult.takeIf { isFinished },
             byTimeout = answer.byTimeout,
             selectedOptionId = answer.optionId,
             answerText = answer.answerText,
-            correctOptionId = correct?.id.takeIf { revealsAnswer },
-            correctAnswer = correct?.content.takeIf { revealsAnswer },
-            explanation = answer.question.explanation.takeIf { revealsAnswer },
+            correctOptionId = correct?.id,
+            correctAnswer = correct?.content,
+            explanation = answer.question.explanation.takeIf { isFinished },
         )
     }
 
@@ -242,7 +226,6 @@ class AttemptService(
         nextIndex = nextIndex,
         nextTimeLimitSec = nextTimeLimitSec,
         correctCount = correctCount,
-        answerReveal = answerReveal,
         current =
         currentQuestion?.let {
             CurrentQuestionDto(
@@ -270,7 +253,6 @@ class AttemptService(
         val nextIndex: Int,
         val nextTimeLimitSec: Int?,
         val correctCount: Int?,
-        val answerReveal: AnswerReveal,
         val currentQuestion: Question?,
         val currentIndex: Int?,
         val remainingMillis: Long?,
@@ -279,13 +261,3 @@ class AttemptService(
         val last: FinalizedAnswerDto?,
     )
 }
-
-/** 주관식 options는 인정 답안 자체라 정답 비공개일 때 함께 비운다. */
-private fun QuestionDto.withoutAnswer(): QuestionDto = copy(
-    explanation = null,
-    options =
-    when (type) {
-        QuestionType.SHORT_ANSWER -> emptyList()
-        QuestionType.MULTIPLE_CHOICE -> options
-    },
-)

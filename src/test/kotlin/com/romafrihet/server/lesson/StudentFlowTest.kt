@@ -48,7 +48,7 @@ class StudentFlowTest : TeacherFlowFixture() {
             content = "필요한 기체는?",
             imageId = null,
             timeLimitSec = 30,
-            explanation = "광합성에는 이산화탄소가 필요합니다.",
+            explanation = null,
             options = listOf(choice("이산화탄소", correct = true), choice("CO2", correct = true)),
         ),
     )
@@ -172,34 +172,6 @@ class StudentFlowTest : TeacherFlowFixture() {
             .containsExactly(QuestionResult.RIGHT, QuestionResult.RIGHT)
         assertThat(found.questions.map { it.question.id }).containsExactly(multipleChoice, shortAnswer)
         assertThat(found.questions.first().correctOptionId).isNotNull()
-        assertThat(found.answerReveal).isEqualTo(AnswerReveal.AFTER_FINISH)
-    }
-
-    @Test
-    fun `NEVER면 마감 차시 결과에서 정답과 해설을 숨기고 맞음 틀림은 보여 준다`() {
-        val classroomId = finishedWithNever()
-
-        val found = attemptService.findResult(AttemptCommand.Query(studentId, classroomId, 1))
-
-        assertThat(found.answerReveal).isEqualTo(AnswerReveal.NEVER)
-        assertThat(found.correctCount).isEqualTo(2)
-        assertThat(found.questions.map { it.result }).containsExactly(QuestionResult.RIGHT, QuestionResult.RIGHT)
-        assertThat(found.questions.map { it.correctOptionId }).containsOnlyNulls()
-        assertThat(found.questions.map { it.correctAnswer }).containsOnlyNulls()
-        assertThat(found.questions.map { it.question.explanation }).containsOnlyNulls()
-        assertThat(found.questions.first().selectedOptionId).isNotNull()
-        assertThat(found.questions.last().answerText).isNotNull()
-    }
-
-    @Test
-    fun `NEVER면 주관식 인정 답안도 내리지 않는다`() {
-        val classroomId = finishedWithNever()
-
-        val found = attemptService.findResult(AttemptCommand.Query(studentId, classroomId, 1))
-
-        assertThat(found.questions.last().question.type).isEqualTo(QuestionType.SHORT_ANSWER)
-        assertThat(found.questions.last().question.options).isEmpty()
-        assertThat(found.questions.first().question.options).isNotEmpty()
     }
 
     @Test
@@ -231,30 +203,6 @@ class StudentFlowTest : TeacherFlowFixture() {
         assertErrorCode(ErrorCode.FORBIDDEN) {
             attemptService.findAttempt(AttemptCommand.Query(UUID.randomUUID(), classroomId, 1))
         }
-    }
-
-    private fun finishedWithNever(): Long {
-        val classroomId = enrolledClassroom()
-        questionService.create(
-            QuestionCommand.Create(
-                userId = teacherId,
-                courseId = courseId,
-                lessonNumber = 1,
-                type = QuestionType.MULTIPLE_CHOICE,
-                content = "광합성이 일어나는 곳은?",
-                imageId = null,
-                timeLimitSec = 30,
-                explanation = "잎의 엽록체에서 일어납니다.",
-                options = listOf(choice("엽록체", correct = true), choice("미토콘드리아")),
-            ),
-        )
-        createShortAnswer(lessonNumber = 1)
-        openingService.open(LessonOpeningCommand.Change(teacherId, classroomId, 1))
-        solveCorrectly(classroomId, index = 0)
-        solveCorrectly(classroomId, index = 1)
-        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.NEVER)
-        openingService.finish(LessonOpeningCommand.Change(teacherId, classroomId, 1))
-        return classroomId
     }
 
     private fun solveCorrectly(classroomId: Long, index: Int) {

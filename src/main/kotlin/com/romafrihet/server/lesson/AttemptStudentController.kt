@@ -63,7 +63,7 @@ class AttemptStudentController(private val attemptService: AttemptService) : Bas
     @Operation(
         operationId = "submitAttemptAnswer",
         summary = "답 제출",
-        description = "차시의 정답 공개 설정(answerReveal)에 따라 결과와 정답, 해설을 함께 내리거나 숨깁니다. 이미 확정된 문제는 확정 결과를 그대로 돌려줍니다.",
+        description = "차시를 마감하기 전에는 내가 낸 답만 내리고 결과와 정답, 해설은 null입니다. 이미 확정된 문제는 확정된 답을 그대로 돌려줍니다.",
     )
     @PostMapping("/questions/{questionIndex}/submit")
     fun submit(

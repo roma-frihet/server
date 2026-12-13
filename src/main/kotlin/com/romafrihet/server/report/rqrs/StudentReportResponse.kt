@@ -21,11 +21,12 @@ class StudentReportResponse private constructor() {
         @Schema(nullable = true) val correctCount: Int?,
         val questionCount: Int,
         @Schema(nullable = true) val classAverageCorrect: Double?,
-        @get:JsonProperty("isClassAverageVisible")
-        @field:Schema(description = "false면 classAverageCorrect는 항상 null")
-        val isClassAverageVisible: Boolean,
         @get:JsonProperty("isScoreVisible")
-        @field:Schema(description = "false면 정답 공개 전이라 correctCount는 항상 null. true인데 null이면 미응시")
+        @field:Schema(
+            description =
+            "false면 수업이 끝나기 전이라 correctCount와 classAverageCorrect는 항상 null. " +
+                "true인데 correctCount가 null이면 응답 안 함",
+        )
         val isScoreVisible: Boolean,
     ) {
         companion object {
@@ -34,7 +35,6 @@ class StudentReportResponse private constructor() {
                 correctCount = dto.correctCount,
                 questionCount = dto.questionCount,
                 classAverageCorrect = dto.classAverageCorrect,
-                isClassAverageVisible = dto.isClassAverageVisible,
                 isScoreVisible = dto.isScoreVisible,
             )
         }

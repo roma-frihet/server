@@ -145,17 +145,6 @@ class LessonOpeningService(
             ?.let(lessonScheduleRepository::delete)
     }
 
-    @Transactional
-    fun changeDisclosure(command: LessonOpeningCommand.ChangeDisclosure) {
-        val classroom = classroomRepository.getOwned(command.classroomId, command.userId)
-        val classroomId = requireNotNull(classroom.id)
-        lessonScheduleApplier.applyDue(listOf(classroomId))
-        val opening =
-            lessonOpeningRepository.findByClassroomIdAndLessonNumber(classroomId, command.lessonNumber)
-                ?: throw BusinessException(ErrorCode.LESSON_NEVER_OPENED)
-        opening.changeDisclosure(command)
-    }
-
     /** 열린 차시가 있으면 그 차시, 없으면 열었던 차시의 다음 번호가 현재 차시다. 마지막 차시 뒤에는 null이다. */
     private fun toStatus(
         classroom: Classroom,

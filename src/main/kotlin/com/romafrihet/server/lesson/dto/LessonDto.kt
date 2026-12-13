@@ -1,6 +1,5 @@
 package com.romafrihet.server.lesson.dto
 
-import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.LessonStatus
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -18,8 +17,6 @@ data class LessonClassroomStatusDto(
     val classroomId: Long,
     val classNo: Int,
     val status: LessonStatus,
-    val isClassAverageVisible: Boolean,
-    val answerReveal: AnswerReveal,
     val scheduledOpenAt: OffsetDateTime?,
     val scheduledFinishAt: OffsetDateTime?,
 )

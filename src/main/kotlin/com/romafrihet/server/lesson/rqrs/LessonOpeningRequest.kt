@@ -1,10 +1,7 @@
 package com.romafrihet.server.lesson.rqrs
 
-import com.fasterxml.jackson.annotation.JsonProperty
-import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import io.swagger.v3.oas.annotations.media.Schema
-import jakarta.validation.constraints.NotNull
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -24,25 +21,6 @@ class LessonOpeningRequest private constructor() {
             lessonNumber = lessonNumber,
             openAt = openAt,
             finishAt = finishAt,
-        )
-    }
-
-    @Schema(name = "LessonOpeningRequestDisclosure")
-    data class Disclosure(
-        @field:NotNull
-        @get:JsonProperty("isClassAverageVisible")
-        @field:Schema(description = "true면 학생 리포트에 반 평균을 보여 준다")
-        val isClassAverageVisible: Boolean?,
-        @field:NotNull
-        @field:Schema(description = "IMMEDIATELY 푼 직후, AFTER_FINISH 마감 후, NEVER 공개 안 함")
-        val answerReveal: AnswerReveal?,
-    ) {
-        fun toCommand(userId: UUID, classroomId: Long, lessonNumber: Int) = LessonOpeningCommand.ChangeDisclosure(
-            userId = userId,
-            classroomId = classroomId,
-            lessonNumber = lessonNumber,
-            isClassAverageVisible = requireNotNull(isClassAverageVisible),
-            answerReveal = requireNotNull(answerReveal),
         )
     }
 }

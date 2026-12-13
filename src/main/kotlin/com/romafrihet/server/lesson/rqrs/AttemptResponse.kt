@@ -1,6 +1,5 @@
 package com.romafrihet.server.lesson.rqrs
 
-import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.AttemptPhase
 import com.romafrihet.server.lesson.QuestionResult
 import com.romafrihet.server.lesson.dto.AttemptDto
@@ -62,7 +61,6 @@ class AttemptResponse private constructor() {
         val nextIndex: Int,
         @Schema(nullable = true) val nextTimeLimitSec: Int?,
         @Schema(nullable = true) val correctCount: Int?,
-        val answerReveal: AnswerReveal,
         @Schema(nullable = true) val current: Current?,
         @Schema(nullable = true) val last: Last?,
     ) {
@@ -73,7 +71,6 @@ class AttemptResponse private constructor() {
                 nextIndex = dto.nextIndex,
                 nextTimeLimitSec = dto.nextTimeLimitSec,
                 correctCount = dto.correctCount,
-                answerReveal = dto.answerReveal,
                 current = dto.current?.let(Current::of),
                 last = dto.last?.let(Last::of),
             )
