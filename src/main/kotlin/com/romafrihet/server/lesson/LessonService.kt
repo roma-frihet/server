@@ -108,10 +108,13 @@ class LessonService(
                 classrooms.map { classroom ->
                     val classroomId = requireNotNull(classroom.id)
                     val schedule = schedules[classroomId to lesson.lessonNumber]
+                    val opening = openings[classroomId to lesson.lessonNumber]
                     LessonClassroomStatusDto(
                         classroomId = classroomId,
                         classNo = classroom.classNo,
-                        status = openings[classroomId to lesson.lessonNumber]?.status ?: LessonStatus.PLANNED,
+                        status = opening?.status ?: LessonStatus.PLANNED,
+                        isClassAverageVisible = opening?.isClassAverageVisible ?: false,
+                        answerReveal = opening?.answerReveal ?: AnswerReveal.AFTER_FINISH,
                         scheduledOpenAt = schedule?.openAt?.atZone(zone)?.toOffsetDateTime(),
                         scheduledFinishAt = schedule?.finishAt?.atZone(zone)?.toOffsetDateTime(),
                     )

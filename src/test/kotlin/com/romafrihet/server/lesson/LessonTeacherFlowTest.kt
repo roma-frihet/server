@@ -28,6 +28,25 @@ class LessonTeacherFlowTest : TeacherFlowFixture() {
     }
 
     @Test
+    fun `차시 목록의 반별 상태에 공개 설정이 담긴다`() {
+        val first = createClassroom(1)
+        val second = createClassroom(2)
+        createQuestion(lessonNumber = 1)
+        openingService.open(LessonOpeningCommand.Change(teacherId, first, 1))
+        changeDisclosure(first, 1, true, AnswerReveal.NEVER)
+
+        val statuses =
+            lessonService.findAll(LessonCommand.Query(teacherId, courseId)).first().classrooms.associateBy {
+                it.classroomId
+            }
+
+        assertThat(statuses.getValue(first).let { it.isClassAverageVisible to it.answerReveal })
+            .isEqualTo(true to AnswerReveal.NEVER)
+        assertThat(statuses.getValue(second).let { it.isClassAverageVisible to it.answerReveal })
+            .isEqualTo(false to AnswerReveal.AFTER_FINISH)
+    }
+
+    @Test
     fun `차시는 추가한 순서로 번호가 붙고 이름을 고칠 수 있다`() {
         val id = createCourse("영어")
         assertThat(addLesson(id, "첫 차시").lessonNumber).isEqualTo(1)

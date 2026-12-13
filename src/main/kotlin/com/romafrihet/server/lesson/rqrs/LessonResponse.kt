@@ -1,5 +1,7 @@
 package com.romafrihet.server.lesson.rqrs
 
+import com.fasterxml.jackson.annotation.JsonProperty
+import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.LessonStatus
 import com.romafrihet.server.lesson.dto.LessonClassroomStatusDto
 import com.romafrihet.server.lesson.dto.LessonDto
@@ -12,6 +14,11 @@ class LessonResponse private constructor() {
         val classroomId: Long,
         val classNo: Int,
         val status: LessonStatus,
+        @field:Schema(description = "학생 리포트에 반 평균을 보여 주는지. 연 적 없으면 false")
+        @get:JsonProperty("isClassAverageVisible")
+        val isClassAverageVisible: Boolean,
+        @field:Schema(description = "정답 공개 시점. 연 적 없으면 AFTER_FINISH")
+        val answerReveal: AnswerReveal,
         @field:Schema(description = "열기 예약 시각(시간대 포함). 없으면 null")
         val scheduledOpenAt: OffsetDateTime?,
         @field:Schema(description = "자동 마감 시각(시간대 포함). 없으면 null")
@@ -22,6 +29,8 @@ class LessonResponse private constructor() {
                 classroomId = dto.classroomId,
                 classNo = dto.classNo,
                 status = dto.status,
+                isClassAverageVisible = dto.isClassAverageVisible,
+                answerReveal = dto.answerReveal,
                 scheduledOpenAt = dto.scheduledOpenAt,
                 scheduledFinishAt = dto.scheduledFinishAt,
             )
