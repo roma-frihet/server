@@ -89,12 +89,25 @@ class CourseRepositoryTest(
             .isInstanceOf(DataIntegrityViolationException::class.java)
     }
 
-    private fun saveCourse(schoolYear: Int): Course {
+    @Test
+    fun `내 수업 목록은 학년도 내림차순, 학년, 과목 순이다`() {
+        saveCourse(schoolYear = 2026, grade = 2)
+        saveCourse(schoolYear = 2027, grade = 3)
+        saveCourse(schoolYear = 2027, grade = 1)
+        saveCourse(schoolYear = 2026, grade = 1)
+
+        val result = courseRepository.findAllByUserIdOrderBySchoolYearDescGradeAscSubjectDisplayOrderAsc(teacherId)
+
+        assertThat(result.map { it.schoolYear to it.grade })
+            .containsExactly(2027 to 1, 2027 to 3, 2026 to 1, 2026 to 2)
+    }
+
+    private fun saveCourse(schoolYear: Int, grade: Int = 2): Course {
         val school = schoolRepository.findAll().first()
         val subject = subjectRepository
             .findAllBySchoolLevelOrderByDisplayOrderAsc(SchoolLevel.MIDDLE)
             .single { it.name == "과학" }
-        val command = CourseCommand.Create(teacherId, requireNotNull(school.id), 2, requireNotNull(subject.id))
+        val command = CourseCommand.Create(teacherId, requireNotNull(school.id), grade, requireNotNull(subject.id))
         return courseRepository.saveAndFlush(Course.create(school, subject, command, schoolYear))
     }
 }

@@ -55,7 +55,7 @@ class CourseService(
     }
 
     fun findAll(userId: UUID): List<CourseDto> =
-        courseRepository.findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId).map(::toDto)
+        courseRepository.findAllByUserIdOrderBySchoolYearDescGradeAscSubjectDisplayOrderAsc(userId).map(::toDto)
 
     private fun toDto(course: Course) = CourseDto(
         id = requireNotNull(course.id),

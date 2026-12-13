@@ -27,7 +27,7 @@ interface CourseRepository : JpaRepository<Course, Long> {
     ): Boolean
 
     @EntityGraph(attributePaths = ["school", "subject"])
-    fun findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId: UUID): List<Course>
+    fun findAllByUserIdOrderBySchoolYearDescGradeAscSubjectDisplayOrderAsc(userId: UUID): List<Course>
 
     @Query(
         """

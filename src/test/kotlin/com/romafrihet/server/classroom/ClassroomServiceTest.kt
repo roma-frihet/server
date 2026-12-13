@@ -40,6 +40,7 @@ class ClassroomServiceTest {
         val result = service.findAll(teacherId).single()
 
         assertThat(result.classNo).isEqualTo(3)
+        assertThat(result.schoolYear).isEqualTo(2026)
         assertThat(result.grade).isEqualTo(2)
         assertThat(result.subjectName).isEqualTo("과학")
         assertThat(result.studentCount).isZero()

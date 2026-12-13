@@ -2,16 +2,21 @@ package com.romafrihet.server.report
 
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.classroom.command.ClassroomCommand
+import com.romafrihet.server.course.SchoolYear
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.report.command.ReportCommand
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.Clock
 import java.util.UUID
 
 class ClassroomSummaryFlowTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var reportService: ReportService
+
+    @Autowired
+    private lateinit var clock: Clock
 
     @Test
     fun `반마다 학생 수와 열린 차시와 최근 평균을 내린다`() {
@@ -26,6 +31,7 @@ class ClassroomSummaryFlowTest : TeacherFlowFixture() {
         assertThat(summaries.map { it.classroomId }).containsExactly(openClassroom, idleClassroom)
         val open = summaries.first()
         assertThat(open.studentCount).isEqualTo(1)
+        assertThat(open.schoolYear).isEqualTo(SchoolYear.current(clock))
         assertThat(open.subjectName).isEqualTo("과학")
         assertThat(open.openLesson?.lessonNumber).isEqualTo(1)
         assertThat(open.openLesson?.title).isEqualTo("1차시 내용")

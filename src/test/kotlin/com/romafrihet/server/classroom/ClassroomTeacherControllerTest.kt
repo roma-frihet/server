@@ -42,7 +42,7 @@ class ClassroomTeacherControllerTest(@Autowired private val mvc: MockMvcTester) 
         assertThat(post("""{"courseId":10,"classNo":3}"""))
             .hasStatus(201)
             .bodyText()
-            .contains("\"classNo\":3", "\"grade\":2", "\"subjectName\":\"과학\"")
+            .contains("\"classNo\":3", "\"schoolYear\":2026", "\"grade\":2", "\"subjectName\":\"과학\"")
     }
 
     @Test
@@ -81,6 +81,7 @@ class ClassroomTeacherControllerTest(@Autowired private val mvc: MockMvcTester) 
         val CLASSROOM = ClassroomDto(
             id = 1L,
             courseId = 10L,
+            schoolYear = 2026,
             grade = 2,
             subjectName = "과학",
             classNo = 3,

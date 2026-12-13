@@ -61,6 +61,7 @@ class ClassroomService(
     private fun toDto(classroom: Classroom, studentCount: Long) = ClassroomDto(
         id = requireNotNull(classroom.id),
         courseId = requireNotNull(classroom.course.id),
+        schoolYear = classroom.course.schoolYear,
         grade = classroom.course.grade,
         subjectName = classroom.course.subject.name,
         classNo = classroom.classNo,

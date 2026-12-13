@@ -19,6 +19,7 @@ class TeacherResponse private constructor() {
     @Schema(name = "TeacherResponseCourse")
     data class Course(
         val id: Long,
+        val schoolYear: Int,
         val grade: Int,
         val subjectId: Long,
         val subjectName: String,
@@ -28,6 +29,7 @@ class TeacherResponse private constructor() {
         companion object {
             fun of(dto: MyPageCourseDto) = Course(
                 id = dto.id,
+                schoolYear = dto.schoolYear,
                 grade = dto.grade,
                 subjectId = dto.subjectId,
                 subjectName = dto.subjectName,
