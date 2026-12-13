@@ -34,3 +34,7 @@ Thumbs.db
 
 ### Claude Code ###
 .claude/settings.local.json
+
+### Superpowers 로컬 산출물 ###
+docs/superpowers/
+.worktrees/
