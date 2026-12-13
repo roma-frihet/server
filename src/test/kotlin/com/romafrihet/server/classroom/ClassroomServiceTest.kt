@@ -88,7 +88,9 @@ class ClassroomServiceTest {
             every { name } returns "과학"
         }
         val command = CourseCommand.Create(teacherId, 1L, 2, SUBJECT_ID)
-        return Course.create(school, subject, command).apply { ReflectionTestUtils.setField(this, "id", COURSE_ID) }
+        return Course.create(school, subject, command, schoolYear = 2026).apply {
+            ReflectionTestUtils.setField(this, "id", COURSE_ID)
+        }
     }
 
     private fun classroom(classNo: Int = 1): Classroom =

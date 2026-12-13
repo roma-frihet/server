@@ -40,7 +40,7 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     JOIN_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "CL005", "시간이 지난 수업 코드입니다. 선생님께 다시 받아 주세요."),
 
     // Course
-    COURSE_DUPLICATED(HttpStatus.CONFLICT, "CO001", "같은 학년과 과목의 수업이 이미 있습니다."),
+    COURSE_DUPLICATED(HttpStatus.CONFLICT, "CO001", "같은 학년도에 같은 학년과 과목의 수업이 이미 있습니다."),
 
     // Lesson
     LESSON_ALREADY_OPEN(HttpStatus.CONFLICT, "LS001", "이 반에 이미 열린 차시가 있습니다."),

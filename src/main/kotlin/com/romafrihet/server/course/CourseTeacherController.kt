@@ -22,7 +22,8 @@ class CourseTeacherController(private val courseService: CourseService) : BaseCo
     @Operation(
         operationId = "createCourse",
         summary = "수업 생성",
-        description = "같은 과목이라도 학년이 다르면 다른 수업입니다.",
+        description = "같은 과목이라도 학년도나 학년이 다르면 다른 수업입니다. " +
+            "schoolYear를 비우면 서울 기준 오늘의 학년도(3월 시작)입니다.",
     )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

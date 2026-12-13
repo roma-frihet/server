@@ -131,7 +131,7 @@ class ClassroomMembershipServiceTest {
             every { id } returns 12L
             every { name } returns "과학"
         }
-        return Course.create(school, subject, CourseCommand.Create(teacherId, 1L, 2, 12L))
+        return Course.create(school, subject, CourseCommand.Create(teacherId, 1L, 2, 12L), schoolYear = 2026)
             .apply { ReflectionTestUtils.setField(this, "id", COURSE_ID) }
     }
 

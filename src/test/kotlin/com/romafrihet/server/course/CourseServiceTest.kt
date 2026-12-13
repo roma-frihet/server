@@ -9,10 +9,14 @@ import com.romafrihet.server.subject.Subject
 import com.romafrihet.server.subject.SubjectRepository
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.springframework.test.util.ReflectionTestUtils
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.Optional
 import java.util.UUID
 
@@ -20,7 +24,10 @@ class CourseServiceTest {
     private val courseRepository = mockk<CourseRepository>()
     private val schoolRepository = mockk<SchoolRepository>()
     private val subjectRepository = mockk<SubjectRepository>()
-    private val service = CourseService(courseRepository, schoolRepository, subjectRepository)
+
+    /** KST 2026-03-01 00:00을 UTC 시계로 둔다. 서버 zone이 UTC여도 2026 학년도여야 한다. */
+    private val clock = Clock.fixed(Instant.parse("2026-02-28T15:00:00Z"), ZoneOffset.UTC)
+    private val service = CourseService(courseRepository, schoolRepository, subjectRepository, clock)
 
     private val teacherId = UUID.randomUUID()
 
@@ -52,8 +59,32 @@ class CourseServiceTest {
     }
 
     @Test
-    fun `같은 학년의 같은 과목이 이미 있으면 거절한다`() {
-        every { courseRepository.existsByUserIdAndGradeAndSubjectId(teacherId, 2, SUBJECT_ID) } returns true
+    fun `학년도를 비우면 서울 기준 지금 학년도로 만든다`() {
+        givenCreatable()
+
+        val result = service.create(command())
+
+        assertThat(result.schoolYear).isEqualTo(2026)
+        verify { courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectId(teacherId, 2026, 2, SUBJECT_ID) }
+    }
+
+    @Test
+    fun `학년도를 주면 그 값으로 만든다`() {
+        every {
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectId(teacherId, 2027, 2, SUBJECT_ID)
+        } returns false
+        givenCreatable()
+
+        val result = service.create(command().copy(schoolYear = 2027))
+
+        assertThat(result.schoolYear).isEqualTo(2027)
+    }
+
+    @Test
+    fun `같은 학년도에 같은 학년과 과목의 수업이 있으면 거절한다`() {
+        every {
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectId(teacherId, 2026, 2, SUBJECT_ID)
+        } returns true
 
         assertThatThrownBy { service.create(command()) }
             .isInstanceOf(BusinessException::class.java)
@@ -85,7 +116,18 @@ class CourseServiceTest {
     }
 
     private fun givenNoDuplicate() {
-        every { courseRepository.existsByUserIdAndGradeAndSubjectId(teacherId, 2, SUBJECT_ID) } returns false
+        every {
+            courseRepository.existsByUserIdAndSchoolYearAndGradeAndSubjectId(teacherId, 2026, 2, SUBJECT_ID)
+        } returns false
+    }
+
+    private fun givenCreatable() {
+        givenNoDuplicate()
+        every { schoolRepository.findById(SCHOOL_ID) } returns Optional.of(school)
+        every { subjectRepository.findById(SUBJECT_ID) } returns Optional.of(subject)
+        every { courseRepository.save(any()) } answers {
+            firstArg<Course>().apply { ReflectionTestUtils.setField(this, "id", COURSE_ID) }
+        }
     }
 
     private fun command() = CourseCommand.Create(teacherId, SCHOOL_ID, 2, SUBJECT_ID)
