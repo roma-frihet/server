@@ -205,14 +205,7 @@ const classroomId=()=>need(S.classroomId,'반을 먼저 선택하세요.');
 const PHASE={READY:'다음 문제 대기',IN_QUESTION:'푸는 중',DONE:'끝'};
 const RESULT={RIGHT:'✔',WRONG:'✘',NONE:'–'};
 const RESULT_LABEL={RIGHT:'맞음',WRONG:'틀림',NONE:'미응답'};
-const REVEAL_LABEL={IMMEDIATELY:'푼 직후',AFTER_FINISH:'마감 후',NEVER:'공개 안 함'};
-const REVEAL_NOTE={AFTER_FINISH:'정답은 마감 후 공개돼요',NEVER:'정답을 공개하지 않는 차시예요'};
-const disclosureControls=(c,n)=>{
-  const d=`data-id="${n}" data-classroom="${c.classroomId}" data-avg="${c.isClassAverageVisible}" data-reveal="${c.answerReveal}"`;
-  return ` <select data-act="changeDisclosure" ${d} title="정답 공개 시점">${Object.entries(REVEAL_LABEL).map(([k,t])=>`<option value="${k}" ${k===c.answerReveal?'selected':''}>${t}</option>`).join('')}</select>`
-    +` <button data-act="changeDisclosure" ${d}>평균 ${c.isClassAverageVisible?'공개':'비공개'}</button>`;
-};
-const wrongList=xs=>xs.map(x=>`<div class="q"><b>${RESULT[x.result]} ${x.lessonNumber}차시 ${x.questionIndex+1}번</b> ${esc(x.content??'')}<p class="muted">정답: ${x.correctAnswer==null?'비공개':esc(x.correctAnswer)}</p>${x.explanation?`<p class="muted">해설: ${esc(x.explanation)}</p>`:''}</div>`).join('');
+const wrongList=xs=>xs.map(x=>`<div class="q"><b>${RESULT[x.result]} ${x.lessonNumber}차시 ${x.questionIndex+1}번</b> ${esc(x.content??'')}<p class="muted">정답: ${esc(x.correctAnswer??'-')}</p>${x.explanation?`<p class="muted">해설: ${esc(x.explanation)}</p>`:''}</div>`).join('');
 const attemptPath=()=>`/api/v1/classrooms/${classroomId()}/lessons/${S.solve}/attempt`;
 function answerBody(){
   const q=document.querySelector('#solveArea [data-type]');
@@ -304,7 +297,7 @@ const actions={
   async createLesson(){const d=await call('teacher','POST',`/api/v1/teacher/courses/${courseId()}/lessons`,{title:$('lessonTitle').value});S.lessonNumber=d.lessonNumber;await actions.loadLessons()},
   async loadLessons(){
     const d=await call('teacher','GET',`/api/v1/teacher/courses/${courseId()}/lessons`);
-    $('lessons').innerHTML=`<table><tr><th></th><th>차시</th><th>문제</th><th>푼 학생</th><th>반별 상태</th><th>선택한 반 동작</th></tr>${d.map(l=>`<tr><td><input type="radio" name="lesson" data-act="pickLesson" data-id="${l.lessonNumber}" ${l.lessonNumber===S.lessonNumber?'checked':''}></td><td>${l.lessonNumber}. ${esc(l.title)} <button data-act="renameLesson" data-id="${l.lessonNumber}">이름 수정</button> <button class="danger" data-act="deleteLesson" data-id="${l.lessonNumber}">삭제</button></td><td>${l.questionCount}</td><td>${l.attemptedStudentCount}</td><td>${l.classrooms.map(c=>c.classNo+'반 '+badge(c.status)+(c.scheduledOpenAt?` <span class="muted">${hm(c.scheduledOpenAt)} 열기</span>`:'')+(c.scheduledFinishAt?` <span class="muted">${hm(c.scheduledFinishAt)} 마감</span>`:'')+(c.status!=='PLANNED'?disclosureControls(c,l.lessonNumber):'')).join('<br>')||'-'}</td><td>${['open:열기','close:닫기','finish:마감'].map(x=>{const[a,t]=x.split(':');return `<button data-act="lessonState" data-state="${a}" data-id="${l.lessonNumber}" ${a==='finish'?'class="danger"':''}>${t}</button>`}).join(' ')} <button data-act="scheduleLesson" data-id="${l.lessonNumber}">예약</button> <button data-act="cancelSchedule" data-id="${l.lessonNumber}">예약 취소</button></td></tr>`).join('')}</table>`;
+    $('lessons').innerHTML=`<table><tr><th></th><th>차시</th><th>문제</th><th>푼 학생</th><th>반별 상태</th><th>선택한 반 동작</th></tr>${d.map(l=>`<tr><td><input type="radio" name="lesson" data-act="pickLesson" data-id="${l.lessonNumber}" ${l.lessonNumber===S.lessonNumber?'checked':''}></td><td>${l.lessonNumber}. ${esc(l.title)} <button data-act="renameLesson" data-id="${l.lessonNumber}">이름 수정</button> <button class="danger" data-act="deleteLesson" data-id="${l.lessonNumber}">삭제</button></td><td>${l.questionCount}</td><td>${l.attemptedStudentCount}</td><td>${l.classrooms.map(c=>c.classNo+'반 '+badge(c.status)+(c.scheduledOpenAt?` <span class="muted">${hm(c.scheduledOpenAt)} 열기</span>`:'')+(c.scheduledFinishAt?` <span class="muted">${hm(c.scheduledFinishAt)} 마감</span>`:'')).join(' ')||'-'}</td><td>${['open:열기','close:닫기','finish:마감'].map(x=>{const[a,t]=x.split(':');return `<button data-act="lessonState" data-state="${a}" data-id="${l.lessonNumber}" ${a==='finish'?'class="danger"':''}>${t}</button>`}).join(' ')} <button data-act="scheduleLesson" data-id="${l.lessonNumber}">예약</button> <button data-act="cancelSchedule" data-id="${l.lessonNumber}">예약 취소</button></td></tr>`).join('')}</table>`;
     refresh();if(S.lessonNumber)await actions.loadQuestions();
   },
   async copyLesson(){
@@ -334,13 +327,6 @@ const actions={
   },
   async deleteLesson(el){if(!confirm(el.dataset.id+'차시와 그 문제를 지웁니다.'))return;await call('teacher','DELETE',`/api/v1/teacher/courses/${courseId()}/lessons/${el.dataset.id}`);if(S.lessonNumber===+el.dataset.id)S.lessonNumber=null;await actions.loadLessons()},
   async renameLesson(el){const title=prompt('새 차시 이름');if(title){await call('teacher','PATCH',`/api/v1/teacher/courses/${courseId()}/lessons/${el.dataset.id}`,{title});await actions.loadLessons()}},
-  async changeDisclosure(el){
-    const isSelect=el.tagName==='SELECT';
-    const avg=el.dataset.avg==='true',reveal=el.dataset.reveal;
-    await call('teacher','PUT',`/api/v1/teacher/classrooms/${el.dataset.classroom}/lessons/${el.dataset.id}/disclosure`,
-      {isClassAverageVisible:isSelect?avg:!avg,answerReveal:isSelect?el.value:reveal});
-    await actions.loadLessons();
-  },
   async lessonState(el){await call('teacher','POST',`/api/v1/teacher/classrooms/${classroomId()}/lessons/${el.dataset.id}/${el.dataset.state}`);await actions.loadLessons()},
   // 오늘 날짜에 시:분을 붙이고 브라우저 시간대를 넣어 보낸다. 서버 시계가 UTC라 시간대가 없으면 9시간 어긋난다.
   async scheduleLesson(el){
@@ -377,8 +363,7 @@ const actions={
     const n=+el.dataset.id;S.solve=n;$('solveLabel').textContent=n+'차시 결과';
     const d=await call('student','GET',`/api/v1/classrooms/${classroomId()}/lessons/${n}/result`);
     $('solveArea').className='';
-    const note=d.answerReveal==='NEVER'?'<p class="muted">정답 비공개 차시예요. 정답과 해설은 보이지 않습니다.</p>':'';
-    $('solveArea').innerHTML=`<p><b>${d.correctCount??'미응시'}</b> / ${d.questionCount}문제</p>${note}`+d.questions.map(x=>`<div class="q"><b>${RESULT[x.result]} ${esc(x.content??'')}</b>${x.imageUrl?`<img src="${esc(x.imageUrl)}" alt="지문 이미지">`:''}<ul>${x.options.map(o=>`<li>${o.id===x.correctOptionId?'정답: ':''}${esc(o.content??'')}${o.id===x.selectedOptionId?' ← 내 답':''}</li>`).join('')}</ul>${x.answerText?`<p class="muted">내 답: ${esc(x.answerText)}</p>`:''}${x.correctAnswer&&!x.options.length?`<p class="muted">정답: ${esc(x.correctAnswer)}</p>`:''}${x.explanation?`<p class="muted">해설: ${esc(x.explanation)}</p>`:''}</div>`).join('');
+    $('solveArea').innerHTML=`<p><b>${d.correctCount??'미응시'}</b> / ${d.questionCount}문제</p>`+d.questions.map(x=>`<div class="q"><b>${RESULT[x.result]} ${esc(x.content??'')}</b>${x.imageUrl?`<img src="${esc(x.imageUrl)}" alt="지문 이미지">`:''}<ul>${x.options.map(o=>`<li>${o.id===x.correctOptionId?'정답: ':''}${esc(o.content??'')}${o.id===x.selectedOptionId?' ← 내 답':''}</li>`).join('')}</ul>${x.answerText?`<p class="muted">내 답: ${esc(x.answerText)}</p>`:''}${x.correctAnswer&&!x.options.length?`<p class="muted">정답: ${esc(x.correctAnswer)}</p>`:''}${x.explanation?`<p class="muted">해설: ${esc(x.explanation)}</p>`:''}</div>`).join('');
   },
   async refreshAttempt(){await actions.renderAttempt(await call('student','GET',attemptPath()))},
   async startQuestion(el){
@@ -395,8 +380,8 @@ const actions={
   /** 응시 상태 하나로 화면을 그린다. 서버가 다음에 뭘 할 수 있는지 알려 준다. */
   renderAttempt(d){
     $('solveArea').className='';
-    const head=`<p class="muted">${d.nextIndex} / ${d.total}문제 · ${PHASE[d.phase]}${d.correctCount!=null?` · 맞힌 개수 ${d.correctCount}`:d.phase==='DONE'?' · 맞힌 개수는 마감 후 공개돼요':''}</p>`;
-    const last=d.last?`<div class="q"><b>${d.last.result==null?'제출 완료':RESULT[d.last.result]} ${d.last.questionIndex+1}번 결과${d.last.byTimeout?' (시간 종료)':''}</b>${d.last.result==null&&REVEAL_NOTE[d.answerReveal]?`<p class="muted">${REVEAL_NOTE[d.answerReveal]}</p>`:''}${d.last.correctAnswer?`<p class="muted">정답: ${esc(d.last.correctAnswer)}</p>`:''}${d.last.explanation?`<p class="muted">해설: ${esc(d.last.explanation)}</p>`:''}</div>`:'';
+    const head=`<p class="muted">${d.nextIndex} / ${d.total}문제 · ${PHASE[d.phase]}${d.correctCount!=null?` · 맞힌 개수 ${d.correctCount}`:d.phase==='DONE'?' · 맞힌 개수는 마감 후 공개':''}</p>`;
+    const last=d.last?`<div class="q"><b>${d.last.result==null?'제출 완료 · 정답은 마감 후 공개':RESULT[d.last.result]} ${d.last.questionIndex+1}번 결과${d.last.byTimeout?' (시간 종료)':''}</b>${d.last.correctAnswer?`<p class="muted">정답: ${esc(d.last.correctAnswer)}</p>`:''}${d.last.explanation?`<p class="muted">해설: ${esc(d.last.explanation)}</p>`:''}</div>`:'';
     let body;
     if(d.phase==='DONE')body='<p>다 풀었습니다. 마감하면 결과를 볼 수 있습니다.</p>';
     else if(d.phase==='IN_QUESTION'){
@@ -421,7 +406,7 @@ const actions={
       +(d.openLesson
         ?`<div class="q"><b>지금 열린 차시: ${d.openLesson.lessonNumber}. ${esc(d.openLesson.title)}</b><p class="muted">문제 ${d.openLesson.questionCount}개 · 합계 ${d.openLesson.totalTimeLimitSec}초 · ${PHASE[d.openLesson.phase]} (${d.openLesson.nextIndex}번째)</p></div>`
         :'<p class="muted">지금 열린 차시가 없어요.</p>')
-      +`<table><tr><th>차시</th><th>내 점수</th><th>반 평균</th></tr>${d.scores.map(s=>`<tr><td>${s.lessonNumber}차시</td><td>${s.isScoreVisible?(s.correctCount??'-')+' / '+s.questionCount:'마감 후 공개'}</td><td>${s.isClassAverageVisible?avg(s.classAverageCorrect):'비공개'}</td></tr>`).join('')}</table>`
+      +`<table><tr><th>차시</th><th>내 점수</th><th>반 평균</th></tr>${d.scores.map(s=>`<tr><td>${s.lessonNumber}차시</td><td>${s.isScoreVisible?(s.correctCount??'-')+' / '+s.questionCount:'마감 후 공개'}</td><td>${s.isScoreVisible?avg(s.classAverageCorrect):'마감 후 공개'}</td></tr>`).join('')}</table>`
       +(d.recentWrongQuestions.length?`<h3>최근 틀린 문제</h3>${wrongList(d.recentWrongQuestions)}`:'<p class="muted">틀린 문제가 없어요.</p>');
   },
   async myWrongQuestions(){

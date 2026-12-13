@@ -29,7 +29,7 @@ cd ../Frontend-AI && npm run api:gen
 
 수업 시간에 쓰는 **복습 퀴즈** 서비스입니다.
 
-교사가 차시별로 문제를 만들어 두고, 수업 중에 한 차시를 "엽니다". 학생은 자기 기기에서 그 차시의 문제를 **한 문제씩** 풉니다. 문제마다 제한 시간이 있고 되돌아갈 수 없습니다. 교사는 푸는 동안 반의 진행 상황을 보고, 끝나면 차시를 마감합니다. 기본 설정에서는 마감해야 학생에게 정답과 해설이 공개되고, 교사가 공개 시점을 바꿀 수 있습니다.
+교사가 차시별로 문제를 만들어 두고, 수업 중에 한 차시를 "엽니다". 학생은 자기 기기에서 그 차시의 문제를 **한 문제씩** 풉니다. 문제마다 제한 시간이 있고 되돌아갈 수 없습니다. 교사는 푸는 동안 반의 진행 상황을 보고, 끝나면 차시를 마감합니다. 마감해야 학생에게 채점 결과와 정답, 해설이 공개됩니다.
 
 ## 2. 핵심 개념
 
@@ -295,7 +295,7 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 |---|---|
 | 열기 | 학생이 풀 수 있게 됩니다. 닫았던 차시도 같은 API로 다시 엽니다 |
 | 닫기 | 학생에게서 숨깁니다. 다시 열 수 있습니다 |
-| 마감 | **되돌릴 수 없습니다.** 학생이 채점 결과를 볼 수 있게 됩니다. 정답과 해설은 아래 공개 설정에 따릅니다 |
+| 마감 | **되돌릴 수 없습니다.** 학생이 채점 결과와 정답, 해설, 내 점수와 반 평균을 볼 수 있게 됩니다 |
 
 마감은 되돌릴 수 없으니 확인을 한 번 받는 게 좋습니다.
 
@@ -315,7 +315,6 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 차시 마감 | `POST .../finish` |
 | 열기 예약 · 자동 마감 | `PUT /api/v1/teacher/classrooms/{classroomId}/lessons/{lessonNumber}/schedule` |
 | 예약 취소 | `DELETE .../schedule` |
-| 공개 설정 | `PUT /api/v1/teacher/classrooms/{classroomId}/lessons/{lessonNumber}/disclosure` |
 | 차시 문제별 결과 | `GET /api/v1/teacher/courses/{courseId}/lessons/{lessonNumber}/question-stats?classroomIds=` |
 
 **열기 예약과 자동 마감** — `{ "openAt": "2026-11-23T09:10:00+09:00", "finishAt": "2026-11-23T09:25:00+09:00" }`처럼 **시간대를 포함해** 보냅니다. 서버 시계는 UTC라 시간대 없이 보내면 9시간 어긋납니다. 이미 열린 차시는 `finishAt`만 보냅니다(자동 마감). 차시 목록의 반별 상태에 `scheduledOpenAt`, `scheduledFinishAt`이 함께 옵니다.
@@ -324,13 +323,6 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 - 다른 차시가 열려 있으면 예약 열기는 미뤄지고, 그 차시가 닫히거나 마감되면 열립니다.
 - **열기 전에 마감 시각까지 지나 버리면 열지 않고 예약을 지웁니다.** 열자마자 마감되면 학생이 풀 수 없고 되돌릴 수 없기 때문입니다. 교사는 직접 열 수 있습니다.
 - 교사가 직접 열면 열기 예약이, 직접 마감하면 예약 전체가 지워집니다.
-
-**공개 설정** — `{ "isClassAverageVisible": true, "answerReveal": "AFTER_FINISH" }`를 보내면 `204`입니다. 두 필드 모두 필수이고 하나라도 없으면 `400`입니다. 열림, 닫힘, 마감 어느 상태에서나 바꿀 수 있습니다. 그 반에서 한 번도 연 적 없는 차시는 `LS025`로 거절됩니다.
-
-- `isClassAverageVisible` — 학생 리포트에 이 차시의 반 평균을 보여 줄지. 기본은 `false`(비공개)입니다.
-- `answerReveal` — 정답과 채점 결과를 언제 보여 줄지. `IMMEDIATELY`(푼 직후), `AFTER_FINISH`(마감 후), `NEVER`(공개 안 함). 기본은 `AFTER_FINISH`입니다.
-- 차시 목록의 반별 상태에 현재 값이 `isClassAverageVisible`, `answerReveal`로 함께 옵니다. 연 적 없는 반은 기본값이 옵니다.
-- 값은 학생이 읽는 시점에 적용됩니다. 마감한 뒤에 `NEVER`로 바꾸면 결과 화면에서도 정답이 사라집니다.
 
 **차시 문제별 결과** — 반마다 차시 상태, 응답 수, 문제별 정답 수와 분포가 옵니다. 객관식은 `options[].count`, 주관식은 `answerTexts`(공백·대소문자를 무시하고 묶은 답, 많은 순)를 씁니다. `classroomIds`를 하나 주면 차시 상세와 수업 중 화면, 여러 개 주면 반 비교, 비우면 그 수업의 모든 반입니다. 수업 중 화면은 이 API를 몇 초마다 다시 부르면 됩니다. 이 수업의 반이 아닌 id는 조용히 빠지니 요청한 반 수보다 적게 올 수 있습니다.
 
@@ -387,14 +379,14 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 **한 문제씩, 되돌아갈 수 없습니다.**
 
 ```
-문제 시작  →  (답 고르기, 수시로 임시 저장)  →  제출  →  (공개 설정에 따라 정답·해설)  →  다음 문제 시작
+문제 시작  →  (답 고르기, 수시로 임시 저장)  →  제출  →  다음 문제 시작  …  (교사가 마감)  →  채점 결과·정답·해설
 ```
 
 - **시작하기 전에는 문제 본문이 내려오지 않습니다.** 개수와 제한 시간만 압니다. 미리 보고 준비하면 타이머가 의미가 없기 때문입니다.
 - **시간은 "시작" 버튼을 누른 순간부터 흐릅니다.** 다음 문제의 시간은 그 문제를 시작할 때까지 흐르지 않습니다.
 - 남은 시간은 `current.remainingMillis`로 내려옵니다. 이걸로 화면 타이머를 돌립니다. 기기 시계를 믿지 마세요.
 - 같은 문제를 다시 시작해도 **시간이 늘어나지 않습니다.** 새로고침해도 안전합니다.
-- 제출하면 정답과 해설이 내려오는지는 **교사의 공개 설정(`answerReveal`)** 에 따릅니다. 아래 표를 보세요.
+- **풀이 중에는 채점 결과와 정답을 숨기고, 교사가 차시를 마감한 뒤에 공개합니다.** 아래 "마감 후 공개"를 보세요.
 - 시간을 넘기면 **임시 저장해 둔 답으로 채점**됩니다. 아무것도 없으면 미응답입니다.
 - 네트워크가 끊겨 같은 제출이 두 번 가도 안전합니다. 결과가 바뀌지 않습니다.
 
@@ -409,21 +401,19 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 제출 | `POST .../attempt/questions/{questionIndex}/submit` |
 | 마감 차시 결과 | `GET /api/v1/classrooms/{classroomId}/lessons/{lessonNumber}/result` |
 
-**공개 규칙** — 교사가 차시마다 정하는 `answerReveal`과 차시 상태로 정해집니다. 응시 상태와 결과 응답에 `answerReveal`이 함께 오니 안내 문구에 쓰세요.
+**마감 후 공개** — 응시 API(`GET .../attempt`, `start`, `draft`, `submit`)는 차시가 마감(`FINISHED`)되기 전에는 채점 결과와 정답을 내리지 않습니다. 닫기만 한(`CLOSED`) 차시도 마감 전으로 봅니다.
 
-| `answerReveal` | 차시 상태 | 채점(`result`, `correctCount`) | 정답·해설(`correctOptionId`, `correctAnswer`, `explanation`) |
-|---|---|---|---|
-| `IMMEDIATELY` | 모두 | 보임 | 보임 |
-| `AFTER_FINISH` | 마감 전 | 숨김 | 숨김 |
-| `AFTER_FINISH` | 마감 | 보임 | 보임 |
-| `NEVER` | 마감 전 | 숨김 | 숨김 |
-| `NEVER` | 마감 | 보임 | 숨김 |
+| 필드 | 마감 전 | 마감 후 |
+|---|---|---|
+| `last.result` | `null` | 맞음·틀림·미응답 |
+| `last.correctOptionId`, `last.correctAnswer`, `last.explanation` | `null` | 보임 |
+| `correctCount` | `null`(`DONE`이어도) | 맞힌 개수 |
+| `last.selectedOptionId`, `last.answerText`, `last.byTimeout` | 보임 | 보임 |
 
-- 내가 낸 답(`selectedOptionId`, `answerText`)과 `byTimeout`은 언제나 내려옵니다.
-- **계약이 바뀌었습니다.** `last.result`가 `null`일 수 있습니다. `null`이면 맞고 틀림 대신 "제출 완료"를 보여 주세요. `AFTER_FINISH`면 "정답은 마감 후 공개돼요", `NEVER`면 "정답을 공개하지 않는 차시예요"처럼 안내합니다.
-- `correctCount`는 `DONE`이어도 공개 전이면 `null`입니다. 맞힌 개수 대신 같은 안내를 보여 주세요.
-- **동작이 바뀌었습니다.** 기본값이 `AFTER_FINISH`라서, 배포된 뒤에는 이미 열려 있던 차시도 풀이 중에는 결과와 정답이 숨겨집니다. 기존처럼 바로 보여 주려면 교사가 `IMMEDIATELY`로 바꿔야 합니다.
-- 마감 차시 결과(`GET .../result`)에서 `NEVER`면 문제의 `correctOptionId`, `correctAnswer`, `explanation`이 `null`이고, 주관식 문제의 `options`는 빈 목록입니다(주관식 보기는 인정 답안 자체라 정답이 샌다). 결과에도 `answerReveal`이 오니 "정답 비공개" 안내에 쓰세요.
+- **계약이 바뀌었습니다.** `last.result`가 `null`일 수 있습니다. `null`이면 맞고 틀림 대신 "제출 완료 · 정답은 마감 후 공개"처럼 보여 주세요. `DONE`인데 `correctCount`가 `null`이면 "맞힌 개수는 마감 후 공개"로 보여 주세요.
+- 마감한 뒤 `GET .../attempt`를 다시 부르면 위 값이 모두 채워져 옵니다.
+- 마감 차시 결과(`GET .../result`)와 틀린 문제 모음은 원래부터 마감한 차시만 다루므로 그대로입니다.
+- **동작이 바뀌었습니다.** 이전에는 제출하자마자 결과와 정답이 내려왔습니다. 배포 시점에 이미 열려 있던 차시도 배포 뒤에는 마감 전까지 결과와 정답이 숨겨집니다.
 
 **화면 복원은 응시 상태 하나로 됩니다.** 앱을 껐다 켜도 `GET .../attempt`가 지금 어디인지 알려 줍니다.
 
@@ -439,21 +429,19 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 
 학생이 자기 기록을 보는 화면입니다.
 
-- 차시별 **내 점수와 반 평균** — 추이 그래프로 그리기 좋습니다. 둘 다 공개 설정에 따라 숨겨질 수 있습니다
+- 차시별 **내 점수와 반 평균** — 추이 그래프로 그리기 좋습니다. 마감한 차시만 값이 옵니다
 - 지금 열린 차시와 내 상태
 - **마감한 차시에서 틀린 문제** — 정답과 해설 포함
 
-**마감 전 차시의 틀린 문제는 내려오지 않습니다.** 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유입니다. `NEVER` 차시의 틀린 문제는 내려오지만 `correctAnswer`, `explanation`이 `null`입니다. "비공개"로 표시하세요.
+**마감 전 차시의 틀린 문제는 내려오지 않습니다.** 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유입니다.
 
-**내 점수는 6-2의 공개 규칙에서 "채점" 열을 따릅니다.** 차시마다 `isScoreVisible`이 옵니다.
+**내 점수와 반 평균도 마감한 차시만 보여 줍니다.** `scores[]`와 `latestScore`에 차시마다 `isScoreVisible`이 옵니다.
 
-- `isScoreVisible=false` — `correctCount`가 `null`입니다(`latestScore` 포함). "마감 후 공개"로 표시하세요.
+- `isScoreVisible=false` — 아직 마감하지 않은 차시입니다. `correctCount`와 `classAverageCorrect`가 모두 `null`입니다. "마감 후 공개"로 표시하세요.
 - `isScoreVisible=true`인데 `correctCount=null` — 그 차시를 풀지 않았습니다. "미응시"입니다.
-- 점수를 숨긴 차시는 `totalCorrectCount`, `totalQuestionCount` 합계에서 함께 빠집니다. 정답률이 어긋나지 않게 하려는 것입니다.
-
-**반 평균은 교사가 공개한 차시만 내려옵니다.** 차시마다 `isClassAverageVisible`이 오고, `false`면 `classAverageCorrect`가 `null`입니다. "비공개"로 표시하세요. 기본은 비공개입니다.
-
-**반 평균은 공개했지만 내 점수는 아직 비공개(마감 전)인 조합이 가능합니다.** 두 설정이 서로 독립이라서, 이때는 반 평균만 보이고 내 점수는 "마감 후 공개"로 보입니다.
+- `isScoreVisible=true`인데 `classAverageCorrect=null` — 응답한 학생이 없습니다.
+- 마감하지 않은 차시는 `totalCorrectCount`, `totalQuestionCount` 합계에서 빠집니다. 정답률이 어긋나지 않게 하려는 것입니다.
+- **동작이 바뀌었습니다.** 이전에는 열린 차시의 점수와 반 평균도 바로 내려왔습니다. 교사 화면의 반 평균은 마감 전에도 그대로 보입니다.
 
 **반 평균은 주지만 다른 학생이 누구인지는 주지 않습니다.** 이름도 학번도 점수도 내려오지 않습니다. 교사용 응답과 섞어 쓰지 않도록 주의하세요.
 
@@ -466,7 +454,7 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 
 **점수가 나중에 바뀔 수 있습니다.** 학생이 문제를 열어 두고 돌아오지 않으면, 그 응답은 교사가 화면을 열어 보는 시점에 "시간 초과"로 확정됩니다. 그래서 같은 차시의 평균이 조금 뒤에 달라질 수 있습니다. 캐싱할 때 염두에 두세요.
 
-**응답하지 않은 학생은 평균에서 빠집니다.** 0점으로 세지 않습니다. 점수가 `null`로 내려오면 "미응시"로 표시하고, 0점과 구분해 주세요. 반 평균은 `isClassAverageVisible=true`인데 `classAverageCorrect=null`이면 응답자가 없는 것입니다(`false`인 "비공개"와 구분하세요).
+**응답하지 않은 학생은 평균에서 빠집니다.** 0점으로 세지 않습니다. 점수가 `null`로 내려오면 "미응시"로 표시하고, 0점과 구분해 주세요.
 
 **`membershipId`와 학생은 다릅니다.** 교사 API에서 학생을 가리킬 때는 `membershipId`(그 반에 속한 기록의 id)를 씁니다. 같은 학생이 다른 반에 있으면 다른 값입니다.
 
