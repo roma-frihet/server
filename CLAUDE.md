@@ -61,7 +61,7 @@ com.romafrihet.server
 - 작업 브랜치는 기본 브랜치인 `develop`에서 `{type}/{kebab-case 설명}`으로 만들고 `develop`에 PR로 병합합니다.
 - 릴리즈는 `develop`에서 `release/{x.y.z}`를 만들어 `production`에 PR로 병합한 뒤, Actions의 Deploy를 `production` 브랜치로 실행합니다. `main`은 쓰지 않습니다.
 - 작업 브랜치에서는 계획의 Task 하나를 끝낼 때마다 묻지 않고 커밋합니다. 작업이 끝나면 묻지 않고 푸시하고 `develop`으로 PR을 엽니다. PR 본문에는 이슈의 AC를 얼마나 충족했는지 적습니다.
-- `develop`, `production`, `release/*`에 직접 커밋하거나 푸시하지 않고, PR을 병합하지 않습니다. 릴리즈는 사용자가 요청할 때만 합니다.
+- `develop`, `production`, `release/*`에 직접 커밋하거나 푸시하지 않습니다. PR은 사용자가 요청할 때만 병합합니다. 릴리즈는 사용자가 요청할 때만 합니다.
 
 ## Kotlin
 
