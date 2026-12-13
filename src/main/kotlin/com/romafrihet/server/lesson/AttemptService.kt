@@ -178,6 +178,10 @@ class AttemptService(
         val phase = attempt?.phase ?: AttemptPhase.READY
         val nextIndex = attempt?.nextIndex ?: 0
         val finalized = answers.filter { it.isFinalized }
+        val reveal = lesson.opening.answerReveal
+        val status = lesson.opening.status
+        val revealsScore = reveal.revealsScore(status)
+        val revealsAnswer = reveal.revealsAnswer(status)
         val current =
             answers
                 .firstOrNull { !it.isFinalized && it.questionIndex == nextIndex }
@@ -188,28 +192,35 @@ class AttemptService(
             nextIndex = nextIndex,
             nextTimeLimitSec = lesson.questions.getOrNull(nextIndex)?.timeLimitSec,
             correctCount =
-            if (phase == AttemptPhase.DONE) finalized.count { it.finalResult == QuestionResult.RIGHT } else null,
+            if (phase == AttemptPhase.DONE &&
+                revealsScore
+            ) {
+                finalized.count { it.finalResult == QuestionResult.RIGHT }
+            } else {
+                null
+            },
+            answerReveal = reveal,
             currentQuestion = current?.question,
             currentIndex = current?.questionIndex,
             remainingMillis = current?.remainingMillis(LocalDateTime.now(clock)),
             draftOptionId = current?.optionId,
             draftText = current?.answerText,
-            last = finalized.maxByOrNull { it.questionIndex }?.let(::toFinalized),
+            last = finalized.maxByOrNull { it.questionIndex }?.let { toFinalized(it, revealsScore, revealsAnswer) },
         )
     }
 
-    /** 정답과 해설은 확정된 뒤에만 나간다. */
-    private fun toFinalized(answer: AttemptAnswer): FinalizedAnswerDto {
+    /** 정답과 해설은 확정된 뒤에도 공개 설정이 허용할 때만 나간다. 내가 낸 답은 항상 나간다. */
+    private fun toFinalized(answer: AttemptAnswer, revealsScore: Boolean, revealsAnswer: Boolean): FinalizedAnswerDto {
         val correct = answer.question.options.firstOrNull { it.isCorrect }
         return FinalizedAnswerDto(
             questionIndex = answer.questionIndex,
-            result = answer.finalResult,
+            result = answer.finalResult.takeIf { revealsScore },
             byTimeout = answer.byTimeout,
             selectedOptionId = answer.optionId,
             answerText = answer.answerText,
-            correctOptionId = correct?.id,
-            correctAnswer = correct?.content,
-            explanation = answer.question.explanation,
+            correctOptionId = correct?.id.takeIf { revealsAnswer },
+            correctAnswer = correct?.content.takeIf { revealsAnswer },
+            explanation = answer.question.explanation.takeIf { revealsAnswer },
         )
     }
 
@@ -219,6 +230,7 @@ class AttemptService(
         nextIndex = nextIndex,
         nextTimeLimitSec = nextTimeLimitSec,
         correctCount = correctCount,
+        answerReveal = answerReveal,
         current =
         currentQuestion?.let {
             CurrentQuestionDto(
@@ -246,6 +258,7 @@ class AttemptService(
         val nextIndex: Int,
         val nextTimeLimitSec: Int?,
         val correctCount: Int?,
+        val answerReveal: AnswerReveal,
         val currentQuestion: Question?,
         val currentIndex: Int?,
         val remainingMillis: Long?,

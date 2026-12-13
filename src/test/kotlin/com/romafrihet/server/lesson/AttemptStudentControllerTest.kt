@@ -100,6 +100,7 @@ class AttemptStudentControllerTest(@Autowired private val mvc: MockMvcTester) {
         nextIndex = 0,
         nextTimeLimitSec = 30,
         correctCount = null,
+        answerReveal = AnswerReveal.IMMEDIATELY,
         current = CurrentQuestionDto(
             questionIndex = 0,
             question = question(),
@@ -116,6 +117,7 @@ class AttemptStudentControllerTest(@Autowired private val mvc: MockMvcTester) {
         nextIndex = 1,
         nextTimeLimitSec = null,
         correctCount = 1,
+        answerReveal = AnswerReveal.IMMEDIATELY,
         current = null,
         last = FinalizedAnswerDto(
             questionIndex = 0,

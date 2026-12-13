@@ -203,6 +203,94 @@ class AttemptFlowTest : TeacherFlowFixture() {
         }
     }
 
+    @Test
+    fun `기본 설정에서는 풀이 중 결과와 정답을 숨긴다`() {
+        val classroomId = defaultOpenedClassroom()
+        val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
+
+        val attempt = attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
+
+        val last = requireNotNull(attempt.last)
+        assertThat(attempt.answerReveal).isEqualTo(AnswerReveal.AFTER_FINISH)
+        assertThat(last.result).isNull()
+        assertThat(last.correctOptionId).isNull()
+        assertThat(last.correctAnswer).isNull()
+        assertThat(last.explanation).isNull()
+        assertThat(last.selectedOptionId).isEqualTo(correctId)
+    }
+
+    @Test
+    fun `기본 설정에서는 다 풀어도 마감 전에는 맞힌 개수를 숨긴다`() {
+        val classroomId = defaultOpenedClassroom()
+        solve(classroomId, index = 0, correct = true)
+        solve(classroomId, index = 1, correct = true)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.phase).isEqualTo(AttemptPhase.DONE)
+        assertThat(attempt.correctCount).isNull()
+    }
+
+    @Test
+    fun `닫기만 한 차시는 아직 결과를 숨긴다`() {
+        val classroomId = defaultOpenedClassroom()
+        val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
+        closeLesson(classroomId, 1)
+
+        val attempt = attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
+
+        assertThat(attempt.last?.result).isNull()
+        assertThat(attempt.last?.correctOptionId).isNull()
+    }
+
+    @Test
+    fun `마감한 뒤 다시 읽으면 결과와 정답이 보인다`() {
+        val classroomId = defaultOpenedClassroom()
+        solve(classroomId, index = 0, correct = true)
+        solve(classroomId, index = 1, correct = false)
+        finishLesson(classroomId, 1)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.correctCount).isEqualTo(1)
+        assertThat(attempt.answerReveal).isEqualTo(AnswerReveal.AFTER_FINISH)
+        assertThat(attempt.last?.result).isEqualTo(QuestionResult.WRONG)
+        assertThat(attempt.last?.correctAnswer).isNotNull()
+    }
+
+    @Test
+    fun `마감한 뒤 첫 문제의 해설도 보인다`() {
+        val classroomId = defaultOpenedClassroom()
+        val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
+        attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
+        finishLesson(classroomId, 1)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.last?.result).isEqualTo(QuestionResult.RIGHT)
+        assertThat(attempt.last?.explanation).isEqualTo("잎의 엽록체에서 일어납니다.")
+    }
+
+    @Test
+    fun `NEVER면 마감 뒤 결과는 보이고 정답은 숨긴다`() {
+        val classroomId = defaultOpenedClassroom()
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.NEVER)
+        solve(classroomId, index = 0, correct = true)
+        solve(classroomId, index = 1, correct = true)
+        finishLesson(classroomId, 1)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.last?.result).isNotNull()
+        assertThat(attempt.last?.correctOptionId).isNull()
+        assertThat(attempt.last?.correctAnswer).isNull()
+        assertThat(attempt.last?.explanation).isNull()
+        assertThat(attempt.correctCount).isNotNull()
+    }
+
     private fun solve(classroomId: Long, index: Int, correct: Boolean) {
         val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, index))
         val question = requireNotNull(started.current).question
@@ -218,6 +306,16 @@ class AttemptFlowTest : TeacherFlowFixture() {
 
     /** 2문제짜리 차시를 열고 학생을 연결한다. */
     private fun openedClassroom(): Long {
+        val classroomId = joinedClassroom()
+        createExplainedQuestion()
+        createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        changeDisclosure(classroomId, 1, answerReveal = AnswerReveal.IMMEDIATELY)
+        return classroomId
+    }
+
+    /** 공개 설정을 건드리지 않은 기본값(AFTER_FINISH)인 2문제짜리 차시를 연다. */
+    private fun defaultOpenedClassroom(): Long {
         val classroomId = joinedClassroom()
         createExplainedQuestion()
         createQuestion(lessonNumber = 1)

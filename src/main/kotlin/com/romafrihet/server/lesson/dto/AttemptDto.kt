@@ -1,5 +1,6 @@
 package com.romafrihet.server.lesson.dto
 
+import com.romafrihet.server.lesson.AnswerReveal
 import com.romafrihet.server.lesson.AttemptPhase
 import com.romafrihet.server.lesson.QuestionResult
 
@@ -13,6 +14,7 @@ data class AttemptDto(
     val nextIndex: Int,
     val nextTimeLimitSec: Int?,
     val correctCount: Int?,
+    val answerReveal: AnswerReveal,
     val current: CurrentQuestionDto?,
     val last: FinalizedAnswerDto?,
 )
@@ -28,7 +30,7 @@ data class CurrentQuestionDto(
 /** 확정된 뒤에만 만든다. 정답과 해설은 여기에서만 나간다. */
 data class FinalizedAnswerDto(
     val questionIndex: Int,
-    val result: QuestionResult,
+    val result: QuestionResult?,
     val byTimeout: Boolean,
     val selectedOptionId: Long?,
     val answerText: String?,
