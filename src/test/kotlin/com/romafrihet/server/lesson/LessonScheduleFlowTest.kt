@@ -80,6 +80,29 @@ class LessonScheduleFlowTest : TeacherFlowFixture() {
     }
 
     @Test
+    fun `학생이 반 목록을 읽을 때도 예약이 반영된다`() {
+        val classroomId = joinedClassroom()
+        createQuestion(lessonNumber = 1)
+        schedule(classroomId, 1, openAt = inHours(1), finishAt = null)
+        moveToPast(classroomId, "open_at")
+
+        val classrooms = membershipService.findAllForStudent(studentId)
+
+        assertThat(classrooms.single().openLessonNumber).isEqualTo(1)
+        assertThat(lessonOpeningRepository.findByClassroomIdAndClosedAtIsNull(classroomId)?.lessonNumber).isEqualTo(1)
+    }
+
+    @Test
+    fun `마감한 차시는 반 목록에서 열린 차시로 보이지 않는다`() {
+        val classroomId = joinedClassroom()
+        createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        closeLesson(classroomId, 1)
+
+        assertThat(membershipService.findAllForStudent(studentId).single().openLessonNumber).isNull()
+    }
+
+    @Test
     fun `열기 전에 마감 시각까지 지났으면 열지 않고 예약을 지운다`() {
         val classroomId = createClassroom()
         createQuestion(lessonNumber = 1)

@@ -9,6 +9,8 @@ interface LessonOpeningRepository : JpaRepository<LessonOpening, Long> {
 
     fun findByClassroomIdAndClosedAtIsNull(classroomId: Long): LessonOpening?
 
+    fun findAllByClassroomIdInAndClosedAtIsNull(classroomIds: Collection<Long>): List<LessonOpening>
+
     fun findAllByClassroomIdIn(classroomIds: Collection<Long>): List<LessonOpening>
 
     fun findAllByClassroomIdInAndLessonNumber(classroomIds: Collection<Long>, lessonNumber: Int): List<LessonOpening>

@@ -116,6 +116,7 @@ class ReportResponse private constructor() {
     data class ClassroomSummary(
         val classroomId: Long,
         val courseId: Long,
+        val schoolYear: Int,
         val grade: Int,
         val subjectName: String,
         val classNo: Int,
@@ -132,6 +133,7 @@ class ReportResponse private constructor() {
             fun of(dto: ClassroomSummaryDto) = ClassroomSummary(
                 classroomId = dto.classroomId,
                 courseId = dto.courseId,
+                schoolYear = dto.schoolYear,
                 grade = dto.grade,
                 subjectName = dto.subjectName,
                 classNo = dto.classNo,

@@ -50,7 +50,7 @@ class TeacherService(
 
     fun findMyPage(userId: UUID): MyPageDto {
         val profile = teacherProfileRepository.findByUserId(userId)
-        val courses = courseRepository.findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId)
+        val courses = courseRepository.findAllByUserIdOrderBySchoolYearDescGradeAscSubjectDisplayOrderAsc(userId)
         val classrooms =
             classroomRepository
                 .findAllByCourseUserIdOrderByCourseIdAscClassNoAsc(userId)
@@ -76,6 +76,7 @@ class TeacherService(
                 val courseId = requireNotNull(course.id)
                 MyPageCourseDto(
                     id = courseId,
+                    schoolYear = course.schoolYear,
                     grade = course.grade,
                     subjectId = requireNotNull(course.subject.id),
                     subjectName = course.subject.name,

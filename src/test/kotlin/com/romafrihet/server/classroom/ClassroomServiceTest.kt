@@ -40,6 +40,7 @@ class ClassroomServiceTest {
         val result = service.findAll(teacherId).single()
 
         assertThat(result.classNo).isEqualTo(3)
+        assertThat(result.schoolYear).isEqualTo(2026)
         assertThat(result.grade).isEqualTo(2)
         assertThat(result.subjectName).isEqualTo("과학")
         assertThat(result.studentCount).isZero()
@@ -88,7 +89,9 @@ class ClassroomServiceTest {
             every { name } returns "과학"
         }
         val command = CourseCommand.Create(teacherId, 1L, 2, SUBJECT_ID)
-        return Course.create(school, subject, command).apply { ReflectionTestUtils.setField(this, "id", COURSE_ID) }
+        return Course.create(school, subject, command, schoolYear = 2026).apply {
+            ReflectionTestUtils.setField(this, "id", COURSE_ID)
+        }
     }
 
     private fun classroom(classNo: Int = 1): Classroom =

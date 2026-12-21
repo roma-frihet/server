@@ -1,5 +1,6 @@
 package com.romafrihet.server.course.rqrs
 
+import com.romafrihet.server.course.SchoolYear
 import com.romafrihet.server.course.command.CourseCommand
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.constraints.Max
@@ -21,12 +22,30 @@ class CourseRequest private constructor() {
         val grade: Int?,
         @field:NotNull
         val subjectId: Long?,
+        @field:Min(SchoolYear.MIN.toLong())
+        @field:Max(SchoolYear.MAX.toLong())
+        val schoolYear: Int? = null,
     ) {
         fun toCommand(userId: UUID) = CourseCommand.Create(
             userId = userId,
             schoolId = requireNotNull(schoolId),
             grade = requireNotNull(grade),
             subjectId = requireNotNull(subjectId),
+            schoolYear = schoolYear,
+        )
+    }
+
+    @Schema(name = "CourseRequestUpdate")
+    data class Update(
+        @field:NotNull
+        @field:Min(SchoolYear.MIN.toLong())
+        @field:Max(SchoolYear.MAX.toLong())
+        val schoolYear: Int?,
+    ) {
+        fun toCommand(userId: UUID, courseId: Long) = CourseCommand.Update(
+            userId = userId,
+            courseId = courseId,
+            schoolYear = requireNotNull(schoolYear),
         )
     }
 }

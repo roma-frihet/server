@@ -178,6 +178,7 @@ class ReportService(
         return ClassroomSummaryDto(
             classroomId = classroomId,
             courseId = courseId,
+            schoolYear = classroom.course.schoolYear,
             grade = classroom.course.grade,
             subjectName = classroom.course.subject.name,
             classNo = classroom.classNo,
