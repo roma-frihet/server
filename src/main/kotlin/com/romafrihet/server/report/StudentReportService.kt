@@ -14,9 +14,9 @@ import com.romafrihet.server.lesson.LessonRepository
 import com.romafrihet.server.lesson.LessonStatus
 import com.romafrihet.server.lesson.QuestionRepository
 import com.romafrihet.server.report.command.ReportCommand
-import com.romafrihet.server.report.dto.LessonScoreDto
 import com.romafrihet.server.report.dto.OpenLessonDto
 import com.romafrihet.server.report.dto.StudentReportDto
+import com.romafrihet.server.report.dto.StudentReportScoreDto
 import com.romafrihet.server.report.dto.WrongQuestionDto
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -44,17 +44,27 @@ class StudentReportService(
         val openedLessons = openings.map(LessonOpening::lessonNumber).sorted()
         val allScores = records.scores[command.classroomId].orEmpty()
         val mine = allScores[command.userId].orEmpty()
-        val answered = openedLessons.filter { (mine[it]?.answeredCount ?: 0) > 0 }
+        // 마감 전에는 정답을 공개하지 않으므로 점수와 반 평균도 마감한 차시만 보여 준다.
+        val finished =
+            openings.filter { it.status == LessonStatus.FINISHED }.map(LessonOpening::lessonNumber).toSet()
+        val answered = openedLessons.filter { it in finished && (mine[it]?.answeredCount ?: 0) > 0 }
         val titles =
             lessonRepository.findAllByCourseIdOrderByLessonNumberAsc(courseId).associate { it.lessonNumber to it.title }
 
         val scores =
             openedLessons.map { lessonNumber ->
-                LessonScoreDto(
+                val isScoreVisible = lessonNumber in finished
+                StudentReportScoreDto(
                     lessonNumber = lessonNumber,
-                    correctCount = mine[lessonNumber]?.takeIf { it.answeredCount > 0 }?.correctCount?.toInt(),
+                    correctCount =
+                    mine[lessonNumber]
+                        ?.takeIf { isScoreVisible && it.answeredCount > 0 }
+                        ?.correctCount
+                        ?.toInt(),
                     questionCount = records.questionCounts[lessonNumber] ?: 0,
-                    classAverageCorrect = classroomProgressCalculator.averageCorrect(allScores, lessonNumber),
+                    classAverageCorrect =
+                    if (isScoreVisible) classroomProgressCalculator.averageCorrect(allScores, lessonNumber) else null,
+                    isScoreVisible = isScoreVisible,
                 )
             }
         return StudentReportDto(
