@@ -177,6 +177,9 @@ abstract class TeacherFlowFixture {
     protected fun closeLesson(classroomId: Long, lessonNumber: Int) =
         openingService.close(LessonOpeningCommand.Change(teacherId, classroomId, lessonNumber))
 
+    protected fun finishLesson(classroomId: Long, lessonNumber: Int) =
+        openingService.finish(LessonOpeningCommand.Change(teacherId, classroomId, lessonNumber))
+
     protected fun assertErrorCode(errorCode: ErrorCode, block: () -> Unit) {
         assertThatThrownBy(block).isInstanceOfSatisfying(BusinessException::class.java) {
             assertThat(it.errorCode).isEqualTo(errorCode)
