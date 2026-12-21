@@ -113,9 +113,13 @@ class AttemptFinalizerTest {
         }
     }
 
-    private fun course(): Course =
-        Course.create(mockk(relaxed = true), mockk(relaxed = true), CourseCommand.Create(UUID.randomUUID(), 1L, 2, 1L))
-            .apply { ReflectionTestUtils.setField(this, "id", 1L) }
+    private fun course(): Course = Course.create(
+        mockk(relaxed = true),
+        mockk(relaxed = true),
+        CourseCommand.Create(UUID.randomUUID(), 1L, 2, 1L),
+        schoolYear = 2026,
+    )
+        .apply { ReflectionTestUtils.setField(this, "id", 1L) }
 
     private fun classroom(): Classroom = Classroom.create(course(), ClassroomCommand.Create(UUID.randomUUID(), 1L, 1))
         .apply { ReflectionTestUtils.setField(this, "id", 1L) }

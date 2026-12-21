@@ -32,13 +32,13 @@ class AttemptResponse private constructor() {
     @Schema(name = "AttemptResponseLast")
     data class Last(
         val questionIndex: Int,
-        val result: QuestionResult,
+        @Schema(nullable = true) val result: QuestionResult?,
         val byTimeout: Boolean,
         val selectedOptionId: Long?,
         val answerText: String?,
-        val correctOptionId: Long?,
-        val correctAnswer: String?,
-        val explanation: String?,
+        @Schema(nullable = true) val correctOptionId: Long?,
+        @Schema(nullable = true) val correctAnswer: String?,
+        @Schema(nullable = true) val explanation: String?,
     ) {
         companion object {
             fun of(dto: FinalizedAnswerDto) = Last(

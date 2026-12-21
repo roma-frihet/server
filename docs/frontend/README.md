@@ -29,7 +29,7 @@ cd ../Frontend-AI && npm run api:gen
 
 수업 시간에 쓰는 **복습 퀴즈** 서비스입니다.
 
-교사가 차시별로 문제를 만들어 두고, 수업 중에 한 차시를 "엽니다". 학생은 자기 기기에서 그 차시의 문제를 **한 문제씩** 풉니다. 문제마다 제한 시간이 있고 되돌아갈 수 없습니다. 교사는 푸는 동안 반의 진행 상황을 보고, 끝나면 차시를 마감합니다. 마감해야 학생에게 정답과 해설이 공개됩니다.
+교사가 차시별로 문제를 만들어 두고, 수업 중에 한 차시를 "엽니다". 학생은 자기 기기에서 그 차시의 문제를 **한 문제씩** 풉니다. 문제마다 제한 시간이 있고 되돌아갈 수 없습니다. 교사는 푸는 동안 반의 진행 상황을 보고, 끝나면 차시를 마감합니다. 마감해야 학생에게 채점 결과와 정답, 해설이 공개됩니다.
 
 ## 2. 핵심 개념
 
@@ -37,7 +37,7 @@ cd ../Frontend-AI && npm run api:gen
 
 ```
 학교
-└── 수업        교사 한 명 + 학년 + 과목     "2학년 과학"
+└── 수업        교사 한 명 + 학년도 + 학년 + 과목  "2026 2학년 과학"
     ├── 차시     수업에 속한 회차            "1차시 광합성"
     │   └── 문제  차시에 속함. 제한 시간·해설 보유
     └── 반       수업에 속한 교실            "1반", "2반"
@@ -209,7 +209,7 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 
 ### 5-2. 수업과 반 만들기
 
-**수업은 학년 + 과목입니다.** 같은 과목이라도 학년이 다르면 다른 수업입니다. 한 교사가 1학년 공통과학과 2학년 지구과학을 동시에 맡을 수 있습니다.
+**수업은 학년도 + 학년 + 과목입니다.** 같은 과목이라도 학년이 다르면 다른 수업이고, 해가 바뀌면(3월) 같은 학년·과목도 새 수업을 만듭니다. `schoolYear`를 비우면 서울 기준 오늘의 학년도입니다(1~2월은 전년도). 한 교사가 1학년 공통과학과 2학년 지구과학을 동시에 맡을 수 있습니다.
 
 과목은 2022 개정 교육과정 목록에서 고릅니다. 직접 입력이 아니라 **선택**입니다.
 
@@ -220,10 +220,15 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 과목 목록 | `GET /api/v1/teacher/subjects?schoolLevel=MIDDLE` |
 | 수업 생성 | `POST /api/v1/teacher/courses` |
 | 내 수업 목록 | `GET /api/v1/teacher/courses` |
+| 수업 학년도 수정 | `PATCH /api/v1/teacher/courses/{courseId}` |
 | 수업 삭제 | `DELETE /api/v1/teacher/courses/{courseId}` |
 | 반 생성 | `POST /api/v1/teacher/classrooms` |
 | 내 반 목록 | `GET /api/v1/teacher/classrooms` |
 | 반 삭제 | `DELETE /api/v1/teacher/classrooms/{classroomId}` |
+
+수업 학년도 수정의 본문은 `{ "schoolYear": 2027 }`입니다. `schoolYear`는 필수이고 2000~2100만 받습니다(벗어나거나 빠지거나 `null`이면 400). 다른 교사의 수업이면 404입니다. 같은 교사에게 같은 학년도·학년·과목의 수업이 이미 있으면 409 `CO001`("같은 학년도에 같은 학년과 과목의 수업이 이미 있습니다.")입니다. 생성도 같은 경우 `CO001`입니다. 지금 값과 같은 학년도로 보내도 오류가 아닙니다. 응답은 수정된 수업 한 건(목록 행과 같은 모양)입니다.
+
+수업 목록과 마이페이지는 `schoolYear` 내림차순 → 학년 → 과목 순이고, 내 반 목록(`/teacher/classrooms`)과 학급 관리 반 목록(summaries)의 각 항목에도 `schoolYear`가 있습니다. 반 목록과 summaries의 순서는 기존과 같습니다.
 
 **삭제하면 안에 있는 것이 함께 사라집니다.** 비어 있지 않아도 지울 수 있습니다.
 
@@ -295,7 +300,7 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 |---|---|
 | 열기 | 학생이 풀 수 있게 됩니다. 닫았던 차시도 같은 API로 다시 엽니다 |
 | 닫기 | 학생에게서 숨깁니다. 다시 열 수 있습니다 |
-| 마감 | **되돌릴 수 없습니다.** 학생이 내 답과 정답, 해설을 볼 수 있게 됩니다 |
+| 마감 | **되돌릴 수 없습니다.** 학생이 채점 결과와 정답, 해설, 내 점수와 반 평균을 볼 수 있게 됩니다 |
 
 마감은 되돌릴 수 없으니 확인을 한 번 받는 게 좋습니다.
 
@@ -366,6 +371,8 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 반 합류 | `POST /api/v1/classroom-memberships` |
 | 내 반 목록 | `GET /api/v1/classroom-memberships` |
 
+내 반 목록의 각 항목에는 `schoolYear`와 `openLessonNumber`(지금 열린 차시, 없으면 `null`)가 있습니다. 순서는 학년도 내림차순, 같은 학년도 안에서는 연결 순입니다. 반 합류 응답도 같은 모양입니다. 반 목록 화면에서 `openLessonNumber`가 있으면 "지금 n차시" 배지를 띄우는 용도입니다. 교사의 반 학생 목록(`GET /api/v1/teacher/classrooms/{classroomId}/memberships`)은 같은 응답 모양을 쓰지만 `openLessonNumber`는 항상 `null`입니다.
+
 **임시 비밀번호 상태** — `GET /api/v1/student-profiles/me`의 `mustChangePassword`가 `true`면 교사가 초기화해 준 상태입니다. 로그인 직후 **비밀번호 변경 화면으로 보내세요.** 바꾸면 자동으로 풀립니다.
 
 | | API |
@@ -379,14 +386,14 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 **한 문제씩, 되돌아갈 수 없습니다.**
 
 ```
-문제 시작  →  (답 고르기, 수시로 임시 저장)  →  제출  →  바로 정답·해설  →  다음 문제 시작
+문제 시작  →  (답 고르기, 수시로 임시 저장)  →  제출  →  다음 문제 시작  …  (교사가 마감)  →  채점 결과·정답·해설
 ```
 
 - **시작하기 전에는 문제 본문이 내려오지 않습니다.** 개수와 제한 시간만 압니다. 미리 보고 준비하면 타이머가 의미가 없기 때문입니다.
 - **시간은 "시작" 버튼을 누른 순간부터 흐릅니다.** 다음 문제의 시간은 그 문제를 시작할 때까지 흐르지 않습니다.
 - 남은 시간은 `current.remainingMillis`로 내려옵니다. 이걸로 화면 타이머를 돌립니다. 기기 시계를 믿지 마세요.
 - 같은 문제를 다시 시작해도 **시간이 늘어나지 않습니다.** 새로고침해도 안전합니다.
-- 제출하면 **그 문제의 정답과 해설이 바로** 내려옵니다. 차시 전체 마감을 기다리지 않습니다.
+- **풀이 중에는 채점 결과와 정답을 숨기고, 교사가 차시를 마감한 뒤에 공개합니다.** 아래 "마감 후 공개"를 보세요.
 - 시간을 넘기면 **임시 저장해 둔 답으로 채점**됩니다. 아무것도 없으면 미응답입니다.
 - 네트워크가 끊겨 같은 제출이 두 번 가도 안전합니다. 결과가 바뀌지 않습니다.
 
@@ -400,6 +407,20 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 | 답 임시 저장 | `PUT .../attempt/questions/{questionIndex}/draft` |
 | 제출 | `POST .../attempt/questions/{questionIndex}/submit` |
 | 마감 차시 결과 | `GET /api/v1/classrooms/{classroomId}/lessons/{lessonNumber}/result` |
+
+**마감 후 공개** — 응시 API(`GET .../attempt`, `start`, `draft`, `submit`)는 차시가 마감(`FINISHED`)되기 전에는 채점 결과와 정답을 내리지 않습니다. 닫기만 한(`CLOSED`) 차시도 마감 전으로 봅니다.
+
+| 필드 | 마감 전 | 마감 후 |
+|---|---|---|
+| `last.result` | `null` | 맞음·틀림·미응답 |
+| `last.correctOptionId`, `last.correctAnswer`, `last.explanation` | `null` | 보임 |
+| `correctCount` | `null`(`DONE`이어도) | 맞힌 개수 |
+| `last.selectedOptionId`, `last.answerText`, `last.byTimeout` | 보임 | 보임 |
+
+- **계약이 바뀌었습니다.** `last.result`가 `null`일 수 있습니다. `null`이면 맞고 틀림 대신 "제출 완료 · 정답은 마감 후 공개"처럼 보여 주세요. `DONE`인데 `correctCount`가 `null`이면 "맞힌 개수는 마감 후 공개"로 보여 주세요.
+- 마감한 뒤 `GET .../attempt`를 다시 부르면 위 값이 모두 채워져 옵니다.
+- 마감 차시 결과(`GET .../result`)와 틀린 문제 모음은 원래부터 마감한 차시만 다루므로 그대로입니다.
+- **동작이 바뀌었습니다.** 이전에는 제출하자마자 결과와 정답이 내려왔습니다. 배포 시점에 이미 열려 있던 차시도 배포 뒤에는 마감 전까지 결과와 정답이 숨겨집니다.
 
 **화면 복원은 응시 상태 하나로 됩니다.** 앱을 껐다 켜도 `GET .../attempt`가 지금 어디인지 알려 줍니다.
 
@@ -415,11 +436,19 @@ GET /api/v1/teacher/courses/{courseId}/dashboard  →  setup
 
 학생이 자기 기록을 보는 화면입니다.
 
-- 차시별 **내 점수와 반 평균** — 추이 그래프로 그리기 좋습니다
+- 차시별 **내 점수와 반 평균** — 추이 그래프로 그리기 좋습니다. 마감한 차시만 값이 옵니다
 - 지금 열린 차시와 내 상태
 - **마감한 차시에서 틀린 문제** — 정답과 해설 포함
 
 **마감 전 차시의 틀린 문제는 내려오지 않습니다.** 마감 전에 정답을 공개하지 않는다는 규칙과 같은 이유입니다.
+
+**내 점수와 반 평균도 마감한 차시만 보여 줍니다.** `scores[]`와 `latestScore`에 차시마다 `isScoreVisible`이 옵니다.
+
+- `isScoreVisible=false` — 아직 마감하지 않은 차시입니다. `correctCount`와 `classAverageCorrect`가 모두 `null`입니다. "마감 후 공개"로 표시하세요.
+- `isScoreVisible=true`인데 `correctCount=null` — 그 차시를 풀지 않았습니다. "미응시"입니다.
+- `isScoreVisible=true`인데 `classAverageCorrect=null` — 응답한 학생이 없습니다.
+- 마감하지 않은 차시는 `totalCorrectCount`, `totalQuestionCount` 합계에서 빠집니다. 정답률이 어긋나지 않게 하려는 것입니다.
+- **동작이 바뀌었습니다.** 이전에는 열린 차시의 점수와 반 평균도 바로 내려왔습니다. 교사 화면의 반 평균은 마감 전에도 그대로 보입니다.
 
 **반 평균은 주지만 다른 학생이 누구인지는 주지 않습니다.** 이름도 학번도 점수도 내려오지 않습니다. 교사용 응답과 섞어 쓰지 않도록 주의하세요.
 

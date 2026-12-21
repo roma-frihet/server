@@ -20,6 +20,7 @@ class ClassroomMembershipService(
     private val classroomRepository: ClassroomRepository,
     private val classroomMembershipRepository: ClassroomMembershipRepository,
     private val studentProfileRepository: StudentProfileRepository,
+    private val openLessonReader: OpenLessonReader,
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) {
@@ -44,18 +45,26 @@ class ClassroomMembershipService(
                 studentName = profile.name,
                 studentNumber = profile.studentNumber(),
             )
-        return toDto(classroomMembershipRepository.save(ClassroomMembership.create(classroom, request)))
+        val membership = classroomMembershipRepository.save(ClassroomMembership.create(classroom, request))
+        val classroomId = requireNotNull(classroom.id)
+        return toDto(membership, openLessonReader.findOpenLessonNumbers(listOf(classroomId))[classroomId])
     }
 
     fun findAllForTeacher(command: ClassroomMembershipCommand.Query): List<ClassroomMembershipDto> {
         val classroom = classroomRepository.getOwned(command.classroomId, command.userId)
         return classroomMembershipRepository
             .findAllByClassroomIdOrderByIdAsc(requireNotNull(classroom.id))
-            .map(::toDto)
+            .map { toDto(it, null) }
     }
 
-    fun findAllForStudent(userId: UUID): List<ClassroomMembershipDto> =
-        classroomMembershipRepository.findAllByUserIdOrderByIdAsc(userId).map(::toDto)
+    /** 열린 차시를 읽기 전에 시각이 지난 예약을 반영하므로 readOnly가 아니다. */
+    @Transactional
+    fun findAllForStudent(userId: UUID): List<ClassroomMembershipDto> {
+        val memberships = classroomMembershipRepository.findAllByUserIdOrderByClassroomCourseSchoolYearDescIdAsc(userId)
+        val openLessonNumbers =
+            openLessonReader.findOpenLessonNumbers(memberships.map { requireNotNull(it.classroom.id) }.toSet())
+        return memberships.map { toDto(it, openLessonNumbers[it.classroom.id]) }
+    }
 
     /** 코드를 잘못 넣어 엉뚱한 반에 들어온 학생을 되돌린다. 그 반에서 푼 기록도 함께 지운다. */
     @Transactional
@@ -70,14 +79,16 @@ class ClassroomMembershipService(
         )
     }
 
-    private fun toDto(membership: ClassroomMembership) = ClassroomMembershipDto(
+    private fun toDto(membership: ClassroomMembership, openLessonNumber: Int?) = ClassroomMembershipDto(
         id = requireNotNull(membership.id),
         classroomId = requireNotNull(membership.classroom.id),
         classNo = membership.classroom.classNo,
+        schoolYear = membership.classroom.course.schoolYear,
         grade = membership.classroom.course.grade,
         subjectName = membership.classroom.course.subject.name,
         studentName = membership.studentName,
         studentNumber = membership.studentNumber,
         joinedAt = membership.createdAt,
+        openLessonNumber = openLessonNumber,
     )
 }

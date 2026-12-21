@@ -37,6 +37,7 @@ com.romafrihet.server
 
 - `.claude/settings.json`의 훅이 Kotlin 포맷, 위험한 명령과 파일 변경 차단, 종료 전 `check`를 처리합니다. 코드를 바꾼 턴은 `check`가 실패하면 끝낼 수 없습니다.
 - 코드를 쓰기 전에 `spring-kotlin` 스킬을 확인합니다.
+- 작업 흐름은 Superpowers 플러그인을 씁니다. 코드를 바꾸는 요청은 `feature-workflow` 스킬을 따라 `explorer` → `planner` → 이슈 → `implementer` → `reviewer` → PR 순서로 진행합니다. 규칙이 겹치면 이 문서와 `feature-workflow`가 Superpowers보다 우선합니다.
 - 검사가 실패하면 규칙을 완화하지 말고 원인을 고칩니다. 규칙이 틀렸다고 판단되면 먼저 묻습니다.
 - 사용자가 지적한 실수나 반복된 실수는 `docs/failures/`에 기록합니다. 같은 실수가 두 번 나오면 ArchUnit, detekt, 훅 중 하나의 검사로 승격합니다.
 - Docker가 없으면 Testcontainers 테스트는 건너뜁니다. 이때 `check` 통과는 DB 동작까지 검증했다는 뜻이 아니므로 보고할 때 구분합니다.
@@ -59,7 +60,8 @@ com.romafrihet.server
 - 커밋 하나에는 목적 하나만 담습니다.
 - 작업 브랜치는 기본 브랜치인 `develop`에서 `{type}/{kebab-case 설명}`으로 만들고 `develop`에 PR로 병합합니다.
 - 릴리즈는 `develop`에서 `release/{x.y.z}`를 만들어 `production`에 PR로 병합한 뒤, Actions의 Deploy를 `production` 브랜치로 실행합니다. `main`은 쓰지 않습니다.
-- 사용자가 요청하기 전에는 커밋하거나 푸시하지 않습니다.
+- 작업 브랜치에서는 계획의 Task 하나를 끝낼 때마다 묻지 않고 커밋합니다. 작업이 끝나면 묻지 않고 푸시하고 `develop`으로 PR을 엽니다. PR 본문에는 이슈의 AC를 얼마나 충족했는지 적습니다.
+- `develop`, `production`, `release/*`에 직접 커밋하거나 푸시하지 않습니다. PR은 사용자가 요청할 때만 병합합니다. 릴리즈는 사용자가 요청할 때만 합니다.
 
 ## Kotlin
 

@@ -11,10 +11,23 @@ import java.util.UUID
 interface CourseRepository : JpaRepository<Course, Long> {
     fun findByIdAndUserId(id: Long, userId: UUID): Course?
 
-    fun existsByUserIdAndGradeAndSubjectId(userId: UUID, grade: Int, subjectId: Long): Boolean
+    fun existsByUserIdAndSchoolYearAndGradeAndSubjectId(
+        userId: UUID,
+        schoolYear: Int,
+        grade: Int,
+        subjectId: Long,
+    ): Boolean
+
+    fun existsByUserIdAndSchoolYearAndGradeAndSubjectIdAndIdNot(
+        userId: UUID,
+        schoolYear: Int,
+        grade: Int,
+        subjectId: Long,
+        id: Long,
+    ): Boolean
 
     @EntityGraph(attributePaths = ["school", "subject"])
-    fun findAllByUserIdOrderByGradeAscSubjectDisplayOrderAsc(userId: UUID): List<Course>
+    fun findAllByUserIdOrderBySchoolYearDescGradeAscSubjectDisplayOrderAsc(userId: UUID): List<Course>
 
     @Query(
         """

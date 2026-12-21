@@ -25,10 +25,10 @@ data class CurrentQuestionDto(
     val draftText: String?,
 )
 
-/** 확정된 뒤에만 만든다. 정답과 해설은 여기에서만 나간다. */
+/** 확정된 뒤에만 만든다. 정답과 해설은 여기에서만 나가고, 차시를 마감하기 전에는 결과와 함께 null이다. */
 data class FinalizedAnswerDto(
     val questionIndex: Int,
-    val result: QuestionResult,
+    val result: QuestionResult?,
     val byTimeout: Boolean,
     val selectedOptionId: Long?,
     val answerText: String?,

@@ -9,6 +9,7 @@ class ClassroomResponse private constructor() {
     data class Result(
         val id: Long,
         val courseId: Long,
+        val schoolYear: Int,
         val grade: Int,
         val subjectName: String,
         val classNo: Int,
@@ -20,6 +21,7 @@ class ClassroomResponse private constructor() {
             fun of(dto: ClassroomDto) = Result(
                 id = dto.id,
                 courseId = dto.courseId,
+                schoolYear = dto.schoolYear,
                 grade = dto.grade,
                 subjectName = dto.subjectName,
                 classNo = dto.classNo,

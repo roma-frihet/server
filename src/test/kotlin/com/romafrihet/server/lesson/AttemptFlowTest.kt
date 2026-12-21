@@ -83,7 +83,7 @@ class AttemptFlowTest : TeacherFlowFixture() {
     }
 
     @Test
-    fun `제출하면 결과와 정답과 해설을 받고 다음 문제로 넘어간다`() {
+    fun `제출하면 내 답만 받고 결과와 정답과 해설은 마감 전까지 숨긴 채 다음 문제로 넘어간다`() {
         val classroomId = openedClassroom()
         val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
         val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
@@ -92,15 +92,30 @@ class AttemptFlowTest : TeacherFlowFixture() {
             attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
 
         val last = requireNotNull(attempt.last)
-        assertThat(last.result).isEqualTo(QuestionResult.RIGHT)
+        assertThat(last.selectedOptionId).isEqualTo(correctId)
         assertThat(last.byTimeout).isFalse()
-        assertThat(last.explanation).isEqualTo("잎의 엽록체에서 일어납니다.")
+        assertThat(last.result).isNull()
+        assertThat(last.correctOptionId).isNull()
+        assertThat(last.correctAnswer).isNull()
+        assertThat(last.explanation).isNull()
         assertThat(attempt.phase).isEqualTo(AttemptPhase.READY)
         assertThat(attempt.nextIndex).isEqualTo(1)
     }
 
     @Test
-    fun `마지막 문제까지 풀면 끝나고 맞힌 개수를 알려 준다`() {
+    fun `주관식을 제출하면 내가 쓴 답은 남고 결과와 정답은 숨긴다`() {
+        val classroomId = shortAnswerClassroom()
+
+        solve(classroomId, index = 0, correct = true)
+
+        val last = requireNotNull(attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1)).last)
+        assertThat(last.answerText).isEqualTo("이산화탄소")
+        assertThat(last.result).isNull()
+        assertThat(last.correctAnswer).isNull()
+    }
+
+    @Test
+    fun `마지막 문제까지 풀면 끝나지만 마감 전에는 맞힌 개수를 숨긴다`() {
         val classroomId = openedClassroom()
         solve(classroomId, index = 0, correct = true)
         solve(classroomId, index = 1, correct = false)
@@ -108,7 +123,7 @@ class AttemptFlowTest : TeacherFlowFixture() {
         val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
 
         assertThat(attempt.phase).isEqualTo(AttemptPhase.DONE)
-        assertThat(attempt.correctCount).isEqualTo(1)
+        assertThat(attempt.correctCount).isNull()
     }
 
     @Test
@@ -123,7 +138,8 @@ class AttemptFlowTest : TeacherFlowFixture() {
         val attempt =
             attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
 
-        assertThat(attempt.last?.result).isEqualTo(QuestionResult.RIGHT)
+        assertThat(attempt.last?.selectedOptionId).isEqualTo(correctId)
+        assertThat(attempt.nextIndex).isEqualTo(1)
     }
 
     @Test
@@ -189,9 +205,12 @@ class AttemptFlowTest : TeacherFlowFixture() {
         val again = attemptService.submit(
             AttemptCommand.Answer(studentId, classroomId, 1, 0, options.single { !it.isCorrect }.id, null),
         )
+        finishLesson(classroomId, 1)
 
-        assertThat(again.last?.result).isEqualTo(QuestionResult.RIGHT)
+        val finished = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+        assertThat(again.last?.selectedOptionId).isEqualTo(options.single { it.isCorrect }.id)
         assertThat(again.nextIndex).isEqualTo(1)
+        assertThat(finished.last?.result).isEqualTo(QuestionResult.RIGHT)
     }
 
     @Test
@@ -201,6 +220,48 @@ class AttemptFlowTest : TeacherFlowFixture() {
         assertErrorCode(ErrorCode.FORBIDDEN) {
             attemptService.findAttempt(AttemptCommand.Query(UUID.randomUUID(), classroomId, 1))
         }
+    }
+
+    @Test
+    fun `닫기만 한 차시는 아직 결과를 숨긴다`() {
+        val classroomId = openedClassroom()
+        val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
+        closeLesson(classroomId, 1)
+
+        val attempt = attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
+
+        assertThat(attempt.last?.result).isNull()
+        assertThat(attempt.last?.correctOptionId).isNull()
+    }
+
+    @Test
+    fun `마감한 뒤 다시 읽으면 결과와 정답과 맞힌 개수가 보인다`() {
+        val classroomId = openedClassroom()
+        solve(classroomId, index = 0, correct = true)
+        solve(classroomId, index = 1, correct = false)
+        finishLesson(classroomId, 1)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.correctCount).isEqualTo(1)
+        assertThat(attempt.last?.result).isEqualTo(QuestionResult.WRONG)
+        assertThat(attempt.last?.correctAnswer).isEqualTo("엽록체")
+    }
+
+    @Test
+    fun `마감한 뒤 첫 문제의 정답과 해설도 보인다`() {
+        val classroomId = openedClassroom()
+        val started = attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        val correctId = requireNotNull(started.current).question.options.single { it.isCorrect }.id
+        attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 0, correctId, null))
+        finishLesson(classroomId, 1)
+
+        val attempt = attemptService.findAttempt(AttemptCommand.Query(studentId, classroomId, 1))
+
+        assertThat(attempt.last?.result).isEqualTo(QuestionResult.RIGHT)
+        assertThat(attempt.last?.correctOptionId).isEqualTo(correctId)
+        assertThat(attempt.last?.explanation).isEqualTo("잎의 엽록체에서 일어납니다.")
     }
 
     private fun solve(classroomId: Long, index: Int, correct: Boolean) {
@@ -221,6 +282,26 @@ class AttemptFlowTest : TeacherFlowFixture() {
         val classroomId = joinedClassroom()
         createExplainedQuestion()
         createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        return classroomId
+    }
+
+    /** 주관식 한 문제짜리 차시를 열고 학생을 연결한다. */
+    private fun shortAnswerClassroom(): Long {
+        val classroomId = joinedClassroom()
+        questionService.create(
+            QuestionCommand.Create(
+                userId = teacherId,
+                courseId = courseId,
+                lessonNumber = 1,
+                type = QuestionType.SHORT_ANSWER,
+                content = "광합성에 필요한 기체는?",
+                imageId = null,
+                timeLimitSec = 300,
+                explanation = null,
+                options = listOf(choice("이산화탄소", correct = true)),
+            ),
+        )
         openLesson(classroomId, 1)
         return classroomId
     }

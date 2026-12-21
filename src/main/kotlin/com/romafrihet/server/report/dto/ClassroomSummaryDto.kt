@@ -3,6 +3,7 @@ package com.romafrihet.server.report.dto
 data class ClassroomSummaryDto(
     val classroomId: Long,
     val courseId: Long,
+    val schoolYear: Int,
     val grade: Int,
     val subjectName: String,
     val classNo: Int,

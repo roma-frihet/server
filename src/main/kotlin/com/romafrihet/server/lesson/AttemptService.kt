@@ -178,6 +178,7 @@ class AttemptService(
         val phase = attempt?.phase ?: AttemptPhase.READY
         val nextIndex = attempt?.nextIndex ?: 0
         val finalized = answers.filter { it.isFinalized }
+        val isFinished = lesson.opening.status == LessonStatus.FINISHED
         val current =
             answers
                 .firstOrNull { !it.isFinalized && it.questionIndex == nextIndex }
@@ -188,28 +189,34 @@ class AttemptService(
             nextIndex = nextIndex,
             nextTimeLimitSec = lesson.questions.getOrNull(nextIndex)?.timeLimitSec,
             correctCount =
-            if (phase == AttemptPhase.DONE) finalized.count { it.finalResult == QuestionResult.RIGHT } else null,
+            if (phase == AttemptPhase.DONE &&
+                isFinished
+            ) {
+                finalized.count { it.finalResult == QuestionResult.RIGHT }
+            } else {
+                null
+            },
             currentQuestion = current?.question,
             currentIndex = current?.questionIndex,
             remainingMillis = current?.remainingMillis(LocalDateTime.now(clock)),
             draftOptionId = current?.optionId,
             draftText = current?.answerText,
-            last = finalized.maxByOrNull { it.questionIndex }?.let(::toFinalized),
+            last = finalized.maxByOrNull { it.questionIndex }?.let { toFinalized(it, isFinished) },
         )
     }
 
-    /** 정답과 해설은 확정된 뒤에만 나간다. */
-    private fun toFinalized(answer: AttemptAnswer): FinalizedAnswerDto {
-        val correct = answer.question.options.firstOrNull { it.isCorrect }
+    /** 채점 결과와 정답, 해설은 차시를 마감한 뒤에만 나간다. 내가 낸 답은 항상 나간다. */
+    private fun toFinalized(answer: AttemptAnswer, isFinished: Boolean): FinalizedAnswerDto {
+        val correct = answer.question.options.firstOrNull { it.isCorrect }.takeIf { isFinished }
         return FinalizedAnswerDto(
             questionIndex = answer.questionIndex,
-            result = answer.finalResult,
+            result = answer.finalResult.takeIf { isFinished },
             byTimeout = answer.byTimeout,
             selectedOptionId = answer.optionId,
             answerText = answer.answerText,
             correctOptionId = correct?.id,
             correctAnswer = correct?.content,
-            explanation = answer.question.explanation,
+            explanation = answer.question.explanation.takeIf { isFinished },
         )
     }
 

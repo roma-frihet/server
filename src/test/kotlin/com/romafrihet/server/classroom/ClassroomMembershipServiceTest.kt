@@ -32,12 +32,14 @@ class ClassroomMembershipServiceTest {
     private val classroomRepository = mockk<ClassroomRepository>()
     private val membershipRepository = mockk<ClassroomMembershipRepository>()
     private val profileRepository = mockk<StudentProfileRepository>()
+    private val openLessonReader = mockk<OpenLessonReader>()
     private val eventPublisher = mockk<ApplicationEventPublisher>()
     private val clock = Clock.fixed(Instant.parse("2026-11-15T01:00:00Z"), ZoneId.of("Asia/Seoul"))
     private val service = ClassroomMembershipService(
         classroomRepository,
         membershipRepository,
         profileRepository,
+        openLessonReader,
         eventPublisher,
         clock,
     )
@@ -60,12 +62,41 @@ class ClassroomMembershipServiceTest {
         every { membershipRepository.save(any()) } answers {
             firstArg<ClassroomMembership>().also { ReflectionTestUtils.setField(it, "id", MEMBERSHIP_ID) }
         }
+        every { openLessonReader.findOpenLessonNumbers(any()) } returns emptyMap()
 
         val result = service.join(command)
 
         assertThat(result.studentName).isEqualTo("홍길동")
         assertThat(result.studentNumber).isEqualTo("20101")
         assertThat(result.classNo).isEqualTo(1)
+    }
+
+    @Test
+    fun `내 반 목록은 반 수와 상관없이 열린 차시를 한 번에 찾는다`() {
+        every { membershipRepository.findAllByUserIdOrderByClassroomCourseSchoolYearDescIdAsc(studentId) } returns
+            listOf(membership(classroomId = 10L, id = 1L), membership(classroomId = 20L, id = 2L))
+        every { openLessonReader.findOpenLessonNumbers(any()) } returns mapOf(10L to 2)
+
+        val result = service.findAllForStudent(studentId)
+
+        assertThat(result.map { it.openLessonNumber }).containsExactly(2, null)
+        assertThat(result.map { it.schoolYear }).containsExactly(2026, 2026)
+        verify(exactly = 1) { openLessonReader.findOpenLessonNumbers(match { it.toSet() == setOf(10L, 20L) }) }
+    }
+
+    @Test
+    fun `합류 응답에도 학년도와 열린 차시를 채운다`() {
+        givenClassroomWithCode(now().plusMinutes(1))
+        every { membershipRepository.existsByClassroomCourseIdAndUserId(COURSE_ID, studentId) } returns false
+        every { membershipRepository.save(any()) } answers {
+            firstArg<ClassroomMembership>().also { ReflectionTestUtils.setField(it, "id", MEMBERSHIP_ID) }
+        }
+        every { openLessonReader.findOpenLessonNumbers(listOf(CLASSROOM_ID)) } returns mapOf(CLASSROOM_ID to 4)
+
+        val result = service.join(command)
+
+        assertThat(result.openLessonNumber).isEqualTo(4)
+        assertThat(result.schoolYear).isEqualTo(2026)
     }
 
     @Test
@@ -131,18 +162,19 @@ class ClassroomMembershipServiceTest {
             every { id } returns 12L
             every { name } returns "과학"
         }
-        return Course.create(school, subject, CourseCommand.Create(teacherId, 1L, 2, 12L))
+        return Course.create(school, subject, CourseCommand.Create(teacherId, 1L, 2, 12L), schoolYear = 2026)
             .apply { ReflectionTestUtils.setField(this, "id", COURSE_ID) }
     }
 
-    private fun classroom(): Classroom =
+    private fun classroom(id: Long = CLASSROOM_ID): Classroom =
         Classroom.create(course(), ClassroomCommand.Create(teacherId, COURSE_ID, 1)).apply {
-            ReflectionTestUtils.setField(this, "id", CLASSROOM_ID)
+            ReflectionTestUtils.setField(this, "id", id)
         }
 
-    private fun membership(): ClassroomMembership = ClassroomMembership
-        .create(classroom(), ClassroomMembershipCommand.Create(studentId, "홍길동", "20101"))
-        .also { ReflectionTestUtils.setField(it, "id", MEMBERSHIP_ID) }
+    private fun membership(classroomId: Long = CLASSROOM_ID, id: Long = MEMBERSHIP_ID): ClassroomMembership =
+        ClassroomMembership
+            .create(classroom(classroomId), ClassroomMembershipCommand.Create(studentId, "홍길동", "20101"))
+            .also { ReflectionTestUtils.setField(it, "id", id) }
 
     private fun assertErrorCode(errorCode: ErrorCode, block: () -> Unit) {
         assertThatThrownBy(block).isInstanceOfSatisfying(BusinessException::class.java) {

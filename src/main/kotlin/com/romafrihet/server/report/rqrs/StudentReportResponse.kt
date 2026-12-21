@@ -1,10 +1,11 @@
 package com.romafrihet.server.report.rqrs
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.romafrihet.server.lesson.AttemptPhase
 import com.romafrihet.server.lesson.QuestionResult
-import com.romafrihet.server.report.dto.LessonScoreDto
 import com.romafrihet.server.report.dto.OpenLessonDto
 import com.romafrihet.server.report.dto.StudentReportDto
+import com.romafrihet.server.report.dto.StudentReportScoreDto
 import com.romafrihet.server.report.dto.WrongQuestionDto
 import io.swagger.v3.oas.annotations.media.Schema
 import java.time.LocalDateTime
@@ -20,13 +21,21 @@ class StudentReportResponse private constructor() {
         @Schema(nullable = true) val correctCount: Int?,
         val questionCount: Int,
         @Schema(nullable = true) val classAverageCorrect: Double?,
+        @get:JsonProperty("isScoreVisible")
+        @field:Schema(
+            description =
+            "false면 수업이 끝나기 전이라 correctCount와 classAverageCorrect는 항상 null. " +
+                "true인데 correctCount가 null이면 응답 안 함",
+        )
+        val isScoreVisible: Boolean,
     ) {
         companion object {
-            fun of(dto: LessonScoreDto) = Score(
+            fun of(dto: StudentReportScoreDto) = Score(
                 lessonNumber = dto.lessonNumber,
                 correctCount = dto.correctCount,
                 questionCount = dto.questionCount,
                 classAverageCorrect = dto.classAverageCorrect,
+                isScoreVisible = dto.isScoreVisible,
             )
         }
     }
