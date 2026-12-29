@@ -67,7 +67,7 @@ class TeacherApplicationService(
 
     fun findMine(userId: UUID): TeacherApplicationDto? = teacherApplicationRepository.findByUserId(userId)?.let(::toDto)
 
-    /** 학생은 학번을 이메일 모양으로 바꿔 가입한다. 그 도메인이거나 학생 가입 정보가 있으면 학생이다. */
+    /** 학생은 아이디를 이메일 모양으로 바꿔 가입한다. 그 도메인이거나 학생 가입 정보가 있으면 학생이다. */
     private fun isStudentAccount(userId: UUID, email: String): Boolean =
         studentLoginEmailPolicy.isStudentEmail(email) ||
             studentProfileRepository.existsByUserId(userId)
