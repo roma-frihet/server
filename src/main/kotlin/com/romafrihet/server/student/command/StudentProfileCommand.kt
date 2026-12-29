@@ -13,4 +13,6 @@ class StudentProfileCommand private constructor() {
         /** 아이디를 읽는 토큰의 이메일이다. */
         val loginEmail: String?,
     )
+
+    data class Update(val userId: UUID, val grade: Int, val classNumber: Int, val seatNumber: Int)
 }

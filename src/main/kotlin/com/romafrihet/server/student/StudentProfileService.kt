@@ -1,5 +1,6 @@
 package com.romafrihet.server.student
 
+import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.common.exception.assertCheck
 import com.romafrihet.server.school.SchoolRepository
@@ -29,6 +30,15 @@ class StudentProfileService(
         val school = schoolRepository.getOrThrow(command.schoolId)
         assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
         return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId)))
+    }
+
+    @Transactional
+    fun update(command: StudentProfileCommand.Update): StudentProfileDto {
+        val profile = studentProfileRepository.findByUserId(command.userId)
+            ?: throw BusinessException(ErrorCode.STUDENT_PROFILE_REQUIRED)
+        assertCheck(profile.school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
+        profile.update(command)
+        return toDto(profile)
     }
 
     fun find(userId: UUID): StudentProfileDto? = studentProfileRepository.findByUserId(userId)?.let(::toDto)

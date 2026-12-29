@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -43,6 +44,15 @@ class StudentProfileController(
     @GetMapping("/me")
     fun findMine(): StudentProfileResponse.Mine =
         StudentProfileResponse.Mine.of(studentProfileService.find(getUserId()))
+
+    @Operation(
+        operationId = "updateMyStudentProfile",
+        summary = "내 학년 반 번호 수정",
+        description = "새 학년도에 학년·반·번호가 바뀌면 고칩니다. 이미 합류한 반의 번호는 바뀌지 않습니다.",
+    )
+    @PatchMapping("/me")
+    fun update(@Valid @RequestBody request: StudentProfileRequest.Update): StudentProfileResponse.Result =
+        StudentProfileResponse.Result.of(studentProfileService.update(request.toCommand(getUserId())))
 
     @Operation(
         operationId = "changeMyPassword",

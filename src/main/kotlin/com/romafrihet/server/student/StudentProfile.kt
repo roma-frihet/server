@@ -74,6 +74,13 @@ class StudentProfile private constructor(
         mustChangePassword = false
     }
 
+    /** 이미 합류한 반 멤버십의 학번은 합류 때의 스냅샷이라 바뀌지 않는다. */
+    fun update(command: StudentProfileCommand.Update) {
+        grade = command.grade
+        classNumber = command.classNumber
+        seatNumber = command.seatNumber
+    }
+
     /** 2학년 1반 1번은 20101이다. */
     fun studentNumber(): String = "%d%02d%02d".format(grade, classNumber, seatNumber)
 
