@@ -23,4 +23,25 @@ class StudentLoginEmailPolicy(private val properties: StudentLoginProperties) {
     /** GoTrue가 이메일을 소문자로 저장하므로 대소문자는 무시한다. */
     fun matches(loginEmail: String?, command: StudentProfileCommand.Create): Boolean =
         loginEmail != null && loginEmail.equals(of(command), ignoreCase = true)
+
+    /** 아이디를 학생 도메인의 이메일 모양으로 바꾼다. */
+    fun emailOf(loginId: String): String = "$loginId@${properties.loginEmailDomain}"
+
+    /** 학생 도메인 이메일이고 소문자로 바꾼 로컬파트가 아이디 규칙에 맞으면 그 아이디를, 아니면 null을 돌려준다. */
+    fun loginIdOf(email: String?): String? {
+        if (email == null || !isStudentEmail(email)) return null
+        val localPart = email.substringBeforeLast("@").lowercase()
+        return localPart.takeIf { isValidLoginId(it) }
+    }
+
+    /** 도메인만 본다. 아이디 규칙에 안 맞는 옛 계정도 학생 계정으로 취급해 교사 신청을 막는다. */
+    fun isStudentEmail(email: String): Boolean =
+        email.substringAfterLast("@", "").equals(properties.loginEmailDomain, ignoreCase = true) &&
+            email.contains("@")
+
+    fun isValidLoginId(loginId: String): Boolean = LOGIN_ID_REGEX.matches(loginId)
+
+    private companion object {
+        val LOGIN_ID_REGEX = Regex("^[a-z][a-z0-9_]{3,19}$")
+    }
 }

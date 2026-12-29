@@ -4,7 +4,7 @@ import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.common.exception.assertCheck
 import com.romafrihet.server.school.SchoolRepository
 import com.romafrihet.server.school.getOrThrow
-import com.romafrihet.server.student.StudentLoginProperties
+import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.teacher.command.TeacherApplicationCommand
 import com.romafrihet.server.teacher.dto.TeacherApplicationDto
@@ -29,7 +29,7 @@ class TeacherApplicationService(
     private val teacherProfileRepository: TeacherProfileRepository,
     private val studentProfileRepository: StudentProfileRepository,
     private val schoolRepository: SchoolRepository,
-    private val studentLoginProperties: StudentLoginProperties,
+    private val studentLoginEmailPolicy: StudentLoginEmailPolicy,
     transactionManager: PlatformTransactionManager,
 ) {
     private val transactionTemplate = TransactionTemplate(transactionManager)
@@ -69,7 +69,7 @@ class TeacherApplicationService(
 
     /** 학생은 학번을 이메일 모양으로 바꿔 가입한다. 그 도메인이거나 학생 가입 정보가 있으면 학생이다. */
     private fun isStudentAccount(userId: UUID, email: String): Boolean =
-        email.endsWith("@${studentLoginProperties.loginEmailDomain}", ignoreCase = true) ||
+        studentLoginEmailPolicy.isStudentEmail(email) ||
             studentProfileRepository.existsByUserId(userId)
 
     private fun toDto(application: TeacherApplication) = TeacherApplicationDto(
