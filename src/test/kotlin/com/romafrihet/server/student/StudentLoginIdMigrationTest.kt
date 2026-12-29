@@ -35,21 +35,60 @@ class StudentLoginIdMigrationTest {
     }
 
     @Test
-    fun `login_id가 같으면 막히고 비어 있는 행은 여러 개 넣을 수 있다`() {
+    fun `login_id가 같으면 막힌다`() {
         val schema = freshSchema()
         flyway(schema).load().migrate()
 
         connect(schema).use { conn ->
             val schoolId = firstId(conn, "schools")
             insert(conn, schoolId, 1, 1, 1, "kim_01")
-            insert(conn, schoolId, 1, 1, 2, null)
-            insert(conn, schoolId, 1, 1, 3, null)
 
             assertThatThrownBy { insert(conn, schoolId, 1, 1, 4, "kim_01") }
                 .isInstanceOfSatisfying(SQLException::class.java) {
                     assertThat(it.sqlState).isEqualTo("23505")
                     assertThat(it.message).contains("uk_student_profiles_login_id")
                 }
+        }
+    }
+
+    @Test
+    fun `최신 스키마는 login_id를 비울 수 없고 같은 학교 학년 반 번호를 여러 학생이 쓸 수 있다`() {
+        val schema = freshSchema()
+        flyway(schema).load().migrate()
+
+        connect(schema).use { conn ->
+            val schoolId = firstId(conn, "schools")
+            assertThatThrownBy { insert(conn, schoolId, 1, 1, 1, null) }
+                .isInstanceOfSatisfying(SQLException::class.java) { assertThat(it.sqlState).isEqualTo("23502") }
+
+            insert(conn, schoolId, 1, 1, 1, "first_01")
+            insert(conn, schoolId, 1, 1, 1, "second_01")
+
+            conn.createStatement().use { st ->
+                st.executeQuery(
+                    "SELECT count(*) FROM pg_constraint WHERE conname = " +
+                        "'uk_student_profiles_school_id_grade_class_number_seat_number'",
+                ).use { rs ->
+                    rs.next()
+                    assertThat(rs.getInt(1)).isZero()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `1_0_15 직후 login_id가 비어 있는 행은 1_0_16이 채운다`() {
+        val schema = freshSchema()
+        flyway(schema).target("1.0.15").load().migrate()
+        val (id, schoolId) = connect(schema).use { conn ->
+            val schoolId = firstId(conn, "schools")
+            insert(conn, schoolId, 2, 1, 1, null) to schoolId
+        }
+
+        flyway(schema).load().migrate()
+
+        connect(schema).use { conn ->
+            assertThat(loginIdOf(conn, id)).isEqualTo("s$schoolId-20101")
         }
     }
 

@@ -26,14 +26,6 @@ class StudentProfileService(
             ErrorCode.STUDENT_PROFILE_ALREADY_EXISTS
         }
         assertCheck(!studentProfileRepository.existsByLoginId(loginId)) { ErrorCode.STUDENT_LOGIN_ID_DUPLICATED }
-        assertCheck(
-            !studentProfileRepository.existsBySchoolIdAndGradeAndClassNumberAndSeatNumber(
-                command.schoolId,
-                command.grade,
-                command.classNumber,
-                command.seatNumber,
-            ),
-        ) { ErrorCode.STUDENT_NUMBER_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
         assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
         return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId)))

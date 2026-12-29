@@ -25,11 +25,4 @@ interface StudentProfileRepository :
         """,
     )
     fun findSchoolCounts(schoolIds: Collection<Long>): List<StudentSchoolCountProjection>
-
-    fun existsBySchoolIdAndGradeAndClassNumberAndSeatNumber(
-        schoolId: Long,
-        grade: Int,
-        classNumber: Int,
-        seatNumber: Int,
-    ): Boolean
 }

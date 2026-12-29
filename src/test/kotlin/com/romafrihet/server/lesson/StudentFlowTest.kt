@@ -147,6 +147,19 @@ class StudentFlowTest : TeacherFlowFixture() {
         }
     }
 
+    @Test
+    fun `같은 학교 학년 반 번호의 두 학생이 아이디만 다르면 둘 다 가입된다`() {
+        val seat = seatNumbers.incrementAndGet()
+        val other = UUID.randomUUID()
+
+        val first = studentProfileService.create(createCommand(studentId, seat, "홍길동"))
+        val second = studentProfileService.create(createCommand(other, seat, "김철수"))
+
+        assertThat(first.studentNumber).isEqualTo(second.studentNumber)
+        assertThat(studentProfileService.find(studentId)?.studentNumber).isEqualTo(first.studentNumber)
+        assertThat(studentProfileService.find(other)?.studentNumber).isEqualTo(first.studentNumber)
+    }
+
     /** 문제별 제한 시간이 뜻을 가지려면 시작 전에는 본문이 보이면 안 된다. */
     @Test
     fun `시작하지 않은 문제는 개수와 제한 시간만 알려 준다`() {

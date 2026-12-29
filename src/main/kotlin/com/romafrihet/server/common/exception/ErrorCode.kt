@@ -14,7 +14,7 @@ import org.springframework.http.HttpStatus
  * | CO | 수업 |
  * | SC | 학교 |
  * | LS | 차시/문제 |
- * | SP | 학생 가입 정보 |
+ * | SP | 학생 가입 정보 (SP002는 학번이 겹쳐도 가입할 수 있게 되어 더 이상 발생하지 않음) |
  * | ST | 파일 저장소 |
  * | TA | 교사 가입 신청 |
  */
@@ -71,6 +71,8 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
 
     // Student profile
     STUDENT_PROFILE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SP001", "이미 가입 정보를 저장했습니다."),
+
+    // 더 이상 발생하지 않는다. 배포된 code라 남겨 둔다.
     STUDENT_NUMBER_DUPLICATED(HttpStatus.CONFLICT, "SP002", "이미 가입한 학번입니다."),
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
     STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "학생 아이디 계정으로 가입해야 합니다."),
