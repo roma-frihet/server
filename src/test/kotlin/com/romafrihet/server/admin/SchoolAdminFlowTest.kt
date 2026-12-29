@@ -5,9 +5,7 @@ import com.romafrihet.server.admin.command.AdminCommand
 import com.romafrihet.server.school.NeisSchool
 import com.romafrihet.server.school.School
 import com.romafrihet.server.school.SchoolKind
-import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentProfileService
-import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.teacher.TeacherService
 import com.romafrihet.server.teacher.command.TeacherCommand
 import org.assertj.core.api.Assertions.assertThat
@@ -27,9 +25,6 @@ class SchoolAdminFlowTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var studentProfileService: StudentProfileService
 
-    @Autowired
-    private lateinit var loginEmailPolicy: StudentLoginEmailPolicy
-
     /** 테스트끼리 DB를 함께 쓰므로 이 테스트만의 이름으로 거른다. */
     private val tag = "목록${Random.nextInt(1_000_000)}"
 
@@ -38,8 +33,7 @@ class SchoolAdminFlowTest : TeacherFlowFixture() {
         val used = save("${tag}중학교", SchoolKind.MIDDLE)
         save("${tag}초등학교", SchoolKind.ELEMENTARY)
         teacherService.saveProfile(TeacherCommand.SaveProfile(teacherId, used, "선생"))
-        val student = StudentProfileCommand.Create(UUID.randomUUID(), used, 1, 1, 1, "학생", null)
-        studentProfileService.create(student.copy(loginEmail = loginEmailPolicy.of(student)))
+        studentProfileService.create(studentCommand(UUID.randomUUID(), used, 1, 1, 1, "학생"))
 
         val schools = find(keyword = tag)
 

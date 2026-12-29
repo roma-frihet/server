@@ -19,13 +19,13 @@ class StudentProfileService(
 ) {
     @Transactional
     fun create(command: StudentProfileCommand.Create): StudentProfileDto {
-        // 로그인 계정이 곧 학번이다. 남의 학번으로 프로필을 만들지 못하게 가입에 쓴 계정과 대조한다.
-        assertCheck(studentLoginEmailPolicy.matches(command.loginEmail, command)) {
-            ErrorCode.STUDENT_LOGIN_EMAIL_MISMATCH
-        }
+        // 아이디는 요청 값이 아니라 토큰의 이메일에서만 읽는다. 남의 아이디로 프로필을 만들지 못한다.
+        val loginId = studentLoginEmailPolicy.loginIdOf(command.loginEmail)
+        assertCheck(loginId != null) { ErrorCode.STUDENT_LOGIN_EMAIL_MISMATCH }
         assertCheck(!studentProfileRepository.existsByUserId(command.userId)) {
             ErrorCode.STUDENT_PROFILE_ALREADY_EXISTS
         }
+        assertCheck(!studentProfileRepository.existsByLoginId(loginId)) { ErrorCode.STUDENT_LOGIN_ID_DUPLICATED }
         assertCheck(
             !studentProfileRepository.existsBySchoolIdAndGradeAndClassNumberAndSeatNumber(
                 command.schoolId,
@@ -36,7 +36,7 @@ class StudentProfileService(
         ) { ErrorCode.STUDENT_NUMBER_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
         assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
-        return toDto(studentProfileRepository.save(StudentProfile.create(school, command)))
+        return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId)))
     }
 
     fun find(userId: UUID): StudentProfileDto? = studentProfileRepository.findByUserId(userId)?.let(::toDto)
@@ -49,6 +49,7 @@ class StudentProfileService(
         seatNumber = profile.seatNumber,
         studentNumber = profile.studentNumber(),
         name = profile.name,
+        loginId = profile.loginId,
         mustChangePassword = profile.mustChangePassword,
     )
 }

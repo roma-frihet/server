@@ -7,9 +7,7 @@ import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.security.SupabaseAuthClient
 import com.romafrihet.server.security.SupabaseUser
-import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentProfileService
-import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.teacher.TeacherApplicationRepository
 import com.romafrihet.server.teacher.TeacherApplicationService
 import com.romafrihet.server.teacher.TeacherApplicationStatus
@@ -50,9 +48,6 @@ class TeacherApplicationFlowTest : TeacherFlowFixture() {
 
     @Autowired
     private lateinit var studentProfileService: StudentProfileService
-
-    @Autowired
-    private lateinit var loginEmailPolicy: StudentLoginEmailPolicy
 
     @MockkBean(relaxUnitFun = true)
     private lateinit var supabaseAuthClient: SupabaseAuthClient
@@ -97,9 +92,7 @@ class TeacherApplicationFlowTest : TeacherFlowFixture() {
         }
         assertErrorCode(ErrorCode.TEACHER_APPLICATION_EMAIL_REQUIRED) { apply(email = null) }
 
-        val command =
-            StudentProfileCommand.Create(applicantId, schoolId, 3, Random.nextInt(100, 100_000), 1, "학생", null)
-        studentProfileService.create(command.copy(loginEmail = loginEmailPolicy.of(command)))
+        studentProfileService.create(studentCommand(applicantId, schoolId, 3, Random.nextInt(100, 100_000), 1, "학생"))
         assertErrorCode(ErrorCode.TEACHER_APPLICATION_STUDENT_ACCOUNT) { apply(email = "real@school.kr") }
     }
 

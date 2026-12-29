@@ -73,7 +73,8 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     STUDENT_PROFILE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SP001", "이미 가입 정보를 저장했습니다."),
     STUDENT_NUMBER_DUPLICATED(HttpStatus.CONFLICT, "SP002", "이미 가입한 학번입니다."),
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
-    STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "로그인 계정과 학번이 맞지 않습니다."),
+    STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "학생 아이디 계정으로 가입해야 합니다."),
+    STUDENT_LOGIN_ID_DUPLICATED(HttpStatus.CONFLICT, "SP005", "이미 사용 중인 아이디입니다."),
 
     // School
     SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),

@@ -27,7 +27,7 @@ class StudentProfileController(
     @Operation(
         operationId = "createStudentProfile",
         summary = "학생 가입 정보 저장",
-        description = "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학번 규칙과 맞아야 합니다.",
+        description = "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학생 아이디 형식이어야 합니다.",
     )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

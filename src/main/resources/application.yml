@@ -57,7 +57,7 @@ app:
     supabase-url: ${app.security.supabase-url}
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
   student:
-    # 학번을 이메일 모양으로 바꿀 때 붙이는 도메인. 프론트의 가입 규칙과 반드시 같아야 한다
+    # 아이디를 이메일 모양으로 바꿀 때 붙이는 도메인. 프론트의 가입 규칙과 반드시 같아야 한다
     login-email-domain: ${STUDENT_LOGIN_EMAIL_DOMAIN:students.roma-frihet.app}
   neis:
     # 교육정보 개방포털(open.neis.go.kr) 인증키. 없으면 학교 검색이 한 번에 5건까지만 나온다
