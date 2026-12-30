@@ -6,9 +6,7 @@ import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.course.command.CourseCommand
 import com.romafrihet.server.school.command.SchoolCommand
-import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentProfileService
-import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.subject.SchoolLevel
 import io.mockk.every
 import io.mockk.verify
@@ -38,9 +36,6 @@ class SchoolFlowTest : TeacherFlowFixture() {
 
     @Autowired
     private lateinit var studentProfileService: StudentProfileService
-
-    @Autowired
-    private lateinit var loginEmailPolicy: StudentLoginEmailPolicy
 
     @Test
     fun `마이그레이션이 다원중학교에 NEIS 코드를 붙이고 초등 과목을 더한다`() {
@@ -142,12 +137,10 @@ class SchoolFlowTest : TeacherFlowFixture() {
             courseService.create(CourseCommand.Create(teacherId, schoolId, 4, subjectId("과학")))
         }
         assertErrorCode(ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE) {
-            val command = StudentProfileCommand.Create(UUID.randomUUID(), schoolId, 4, 1, 1, "학생", null)
-            studentProfileService.create(command.copy(loginEmail = loginEmailPolicy.of(command)))
+            studentProfileService.create(studentCommand(UUID.randomUUID(), schoolId, 4, 1, 1, "학생"))
         }
-        val command = StudentProfileCommand.Create(UUID.randomUUID(), elementaryId, 6, 1, 1, "초등학생", null)
-        assertThat(studentProfileService.create(command.copy(loginEmail = loginEmailPolicy.of(command))).grade)
-            .isEqualTo(6)
+        val command = studentCommand(UUID.randomUUID(), elementaryId, 6, 1, 1, "초등학생")
+        assertThat(studentProfileService.create(command).grade).isEqualTo(6)
     }
 
     private val dawonNeis =

@@ -4,12 +4,10 @@ import com.ninjasquad.springmockk.MockkBean
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.security.SupabaseAuthClient
-import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentPasswordService
 import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.student.StudentProfileService
 import com.romafrihet.server.student.command.StudentPasswordCommand
-import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.teacher.command.TeacherCommand
 import io.mockk.every
 import io.mockk.justRun
@@ -39,14 +37,9 @@ class StudentPasswordResetFlowTest : TeacherFlowFixture() {
     @MockkBean(relaxUnitFun = true)
     private lateinit var supabaseAuthClient: SupabaseAuthClient
 
-    @Autowired
-    private lateinit var loginEmailPolicy: StudentLoginEmailPolicy
-
     @BeforeEach
     fun saveStudentProfile() {
-        val command =
-            StudentProfileCommand.Create(studentId, schoolId, 2, 1, seatNumbers.incrementAndGet(), "홍길동", null)
-        profileService.create(command.copy(loginEmail = loginEmailPolicy.of(command)))
+        profileService.create(studentCommand(studentId, schoolId, 2, 1, seatNumbers.incrementAndGet(), "홍길동"))
     }
 
     @Test

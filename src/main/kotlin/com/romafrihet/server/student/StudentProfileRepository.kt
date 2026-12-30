@@ -14,6 +14,8 @@ interface StudentProfileRepository :
 
     fun existsByUserId(userId: UUID): Boolean
 
+    fun existsByLoginId(loginId: String): Boolean
+
     @Query(
         """
         select new com.romafrihet.server.student.projection.StudentSchoolCountProjection(p.school.id, count(p))
@@ -23,11 +25,4 @@ interface StudentProfileRepository :
         """,
     )
     fun findSchoolCounts(schoolIds: Collection<Long>): List<StudentSchoolCountProjection>
-
-    fun existsBySchoolIdAndGradeAndClassNumberAndSeatNumber(
-        schoolId: Long,
-        grade: Int,
-        classNumber: Int,
-        seatNumber: Int,
-    ): Boolean
 }

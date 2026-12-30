@@ -7,10 +7,8 @@ import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.lesson.QuestionType
 import com.romafrihet.server.lesson.command.QuestionCommand
 import com.romafrihet.server.security.SupabaseAuthClient
-import com.romafrihet.server.student.StudentLoginEmailPolicy
 import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.student.StudentProfileService
-import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.teacher.TeacherApplicationStatus
 import com.romafrihet.server.teacher.TeacherService
 import com.romafrihet.server.teacher.command.TeacherCommand
@@ -42,9 +40,6 @@ class AdminManagementFlowTest : TeacherFlowFixture() {
 
     @Autowired
     private lateinit var studentProfileRepository: StudentProfileRepository
-
-    @Autowired
-    private lateinit var loginEmailPolicy: StudentLoginEmailPolicy
 
     @MockkBean(relaxUnitFun = true)
     private lateinit var supabaseAuthClient: SupabaseAuthClient
@@ -158,7 +153,6 @@ class AdminManagementFlowTest : TeacherFlowFixture() {
         .content
 
     private fun saveStudent(userId: UUID, classNumber: Int, seat: Int, name: String) {
-        val command = StudentProfileCommand.Create(userId, schoolId, 3, classNumber, seat, name, null)
-        studentProfileService.create(command.copy(loginEmail = loginEmailPolicy.of(command)))
+        studentProfileService.create(studentCommand(userId, schoolId, 3, classNumber, seat, name))
     }
 }

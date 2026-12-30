@@ -7,12 +7,15 @@ import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.lesson.command.AttemptCommand
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
-import com.romafrihet.server.student.StudentLoginEmailPolicy
+import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.student.StudentProfileService
 import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.student.rqrs.StudentProfileResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.springframework.beans.factory.annotation.Autowired
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
@@ -22,22 +25,23 @@ class StudentFlowTest : TeacherFlowFixture() {
     private lateinit var studentProfileService: StudentProfileService
 
     @Autowired
+    private lateinit var studentProfileRepository: StudentProfileRepository
+
+    @Autowired
     private lateinit var studentService: LessonStudentService
 
     @Autowired
     private lateinit var attemptService: AttemptService
 
-    @Autowired
-    private lateinit var studentLoginEmailPolicy: StudentLoginEmailPolicy
-
     private fun saveProfile(userId: UUID = studentId, name: String = "홍길동") =
         studentProfileService.create(createCommand(userId, seatNumbers.incrementAndGet(), name))
 
-    /** 학번 규칙에 맞는 로그인 계정을 붙여 준다. 실제로는 프론트가 이 규칙대로 가입시킨다. */
-    private fun createCommand(userId: UUID, seatNumber: Int, name: String): StudentProfileCommand.Create {
-        val command = StudentProfileCommand.Create(userId, schoolId, 2, 1, seatNumber, name, null)
-        return command.copy(loginEmail = studentLoginEmailPolicy.of(command))
-    }
+    private fun createCommand(userId: UUID, seatNumber: Int, name: String, loginId: String? = null) =
+        if (loginId == null) {
+            studentCommand(userId, schoolId, 2, 1, seatNumber, name)
+        } else {
+            studentCommand(userId, schoolId, 2, 1, seatNumber, name, loginId)
+        }
 
     private fun createShortAnswer(lessonNumber: Int): Long = questionService.create(
         QuestionCommand.Create(
@@ -88,20 +92,72 @@ class StudentFlowTest : TeacherFlowFixture() {
     }
 
     @Test
-    fun `가입 정보의 학번이 겹치면 거절한다`() {
-        val profile = saveProfile()
+    fun `토큰 이메일의 아이디를 소문자로 저장한다`() {
+        val email = "Kim_01@${studentLoginEmailPolicy.emailOf("KIM_01").substringAfter("@").uppercase()}"
+        val command = StudentProfileCommand.Create(
+            studentId,
+            schoolId,
+            2,
+            1,
+            seatNumbers.incrementAndGet(),
+            "홍길동",
+            email,
+        )
 
-        assertErrorCode(ErrorCode.STUDENT_NUMBER_DUPLICATED) {
-            studentProfileService.create(createCommand(UUID.randomUUID(), profile.seatNumber, "김철수"))
+        val saved = studentProfileService.create(command)
+
+        assertThat(saved.loginId).isEqualTo("kim_01")
+        assertThat(requireNotNull(studentProfileRepository.findByUserId(studentId)).loginId).isEqualTo("kim_01")
+        assertThat(StudentProfileResponse.Mine.of(studentProfileService.find(studentId)).profile?.loginId)
+            .isEqualTo("kim_01")
+        assertThat(StudentProfileResponse.Result.of(saved).loginId).isEqualTo("kim_01")
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidLoginEmails")
+    fun `이메일이 없거나 학생 도메인이 아니거나 형식이 틀리면 SP004`(local: String?) {
+        val before = studentProfileRepository.count()
+        val email = local?.let { if (it.contains("@")) it else studentLoginEmailPolicy.emailOf(it) }
+        val command = StudentProfileCommand.Create(
+            studentId,
+            schoolId,
+            2,
+            1,
+            seatNumbers.incrementAndGet(),
+            "홍길동",
+            email,
+        )
+
+        assertErrorCode(ErrorCode.STUDENT_LOGIN_EMAIL_MISMATCH) { studentProfileService.create(command) }
+        assertThat(studentProfileRepository.count()).isEqualTo(before)
+    }
+
+    @Test
+    fun `이미 쓰는 아이디면 SP005이고 같은 사용자의 재가입은 SP001이다`() {
+        val loginId = "dup_${UUID.randomUUID().toString().replace("-", "").take(8)}"
+        studentProfileService.create(createCommand(studentId, seatNumbers.incrementAndGet(), "홍길동", loginId))
+
+        assertErrorCode(ErrorCode.STUDENT_LOGIN_ID_DUPLICATED) {
+            studentProfileService.create(
+                createCommand(UUID.randomUUID(), seatNumbers.incrementAndGet(), "김철수", loginId.uppercase()),
+            )
+        }
+        assertErrorCode(ErrorCode.STUDENT_PROFILE_ALREADY_EXISTS) {
+            studentProfileService.create(createCommand(studentId, seatNumbers.incrementAndGet(), "홍길동", loginId))
         }
     }
 
-    /** 남의 학번으로 프로필을 만들지 못하게 막는다. */
     @Test
-    fun `로그인 계정이 학번 규칙과 다르면 거절한다`() {
-        val command = StudentProfileCommand.Create(studentId, schoolId, 2, 1, 1, "홍길동", "someone@else.com")
+    fun `같은 학교 학년 반 번호의 두 학생이 아이디만 다르면 둘 다 가입된다`() {
+        val seat = seatNumbers.incrementAndGet()
+        val other = UUID.randomUUID()
 
-        assertErrorCode(ErrorCode.STUDENT_LOGIN_EMAIL_MISMATCH) { studentProfileService.create(command) }
+        val first = studentProfileService.create(createCommand(studentId, seat, "홍길동"))
+        val second = studentProfileService.create(createCommand(other, seat, "김철수"))
+
+        assertThat(first.studentNumber).isEqualTo(second.studentNumber)
+        assertThat(studentProfileService.find(studentId)?.studentNumber).isEqualTo(first.studentNumber)
+        assertThat(studentProfileService.find(other)?.studentNumber).isEqualTo(first.studentNumber)
     }
 
     /** 문제별 제한 시간이 뜻을 가지려면 시작 전에는 본문이 보이면 안 된다. */
@@ -216,5 +272,13 @@ class StudentFlowTest : TeacherFlowFixture() {
 
     private companion object {
         val seatNumbers = AtomicInteger()
+
+        @JvmStatic
+        fun invalidLoginEmails() = listOf(
+            Arguments.of(null as String?),
+            Arguments.of("a@gmail.com"),
+            Arguments.of("abc"),
+            Arguments.of("s7-20101"),
+        )
     }
 }
