@@ -24,6 +24,7 @@ class StudentProfile private constructor(
     classNumber: Int,
     seatNumber: Int,
     name: String,
+    loginId: String,
 ) : BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "student_profiles_seq")
@@ -55,7 +56,11 @@ class StudentProfile private constructor(
     var name: String = name
         protected set
 
-    /** 2학년 1반 1번은 20101이다. */
+    /** 학번이 아니라 아이디가 로그인 계정이다. 토큰의 이메일에서 읽은 소문자 로컬파트다. */
+    @Column(name = "login_id", nullable = false, updatable = false, length = 50)
+    var loginId: String = loginId
+        protected set
+
     @Column(name = "must_change_password", nullable = false)
     var mustChangePassword: Boolean = false
         protected set
@@ -69,16 +74,26 @@ class StudentProfile private constructor(
         mustChangePassword = false
     }
 
+    /** 이미 합류한 반 멤버십의 학번은 합류 때의 스냅샷이라 바뀌지 않는다. */
+    fun update(command: StudentProfileCommand.Update) {
+        grade = command.grade
+        classNumber = command.classNumber
+        seatNumber = command.seatNumber
+    }
+
+    /** 2학년 1반 1번은 20101이다. */
     fun studentNumber(): String = "%d%02d%02d".format(grade, classNumber, seatNumber)
 
     companion object {
-        fun create(school: School, command: StudentProfileCommand.Create): StudentProfile = StudentProfile(
-            userId = command.userId,
-            school = school,
-            grade = command.grade,
-            classNumber = command.classNumber,
-            seatNumber = command.seatNumber,
-            name = command.name,
-        )
+        fun create(school: School, command: StudentProfileCommand.Create, loginId: String): StudentProfile =
+            StudentProfile(
+                userId = command.userId,
+                school = school,
+                grade = command.grade,
+                classNumber = command.classNumber,
+                seatNumber = command.seatNumber,
+                name = command.name,
+                loginId = loginId,
+            )
     }
 }

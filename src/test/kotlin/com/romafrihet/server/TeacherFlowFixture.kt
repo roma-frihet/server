@@ -28,6 +28,8 @@ import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
 import com.romafrihet.server.school.SchoolRepository
 import com.romafrihet.server.storage.StorageClient
+import com.romafrihet.server.student.StudentLoginEmailPolicy
+import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.subject.SchoolLevel
 import com.romafrihet.server.subject.SubjectService
 import io.mockk.every
@@ -80,6 +82,9 @@ abstract class TeacherFlowFixture {
     protected lateinit var openingService: LessonOpeningService
 
     @Autowired
+    protected lateinit var studentLoginEmailPolicy: StudentLoginEmailPolicy
+
+    @Autowired
     protected lateinit var questionRepository: QuestionRepository
 
     @Autowired
@@ -106,6 +111,25 @@ abstract class TeacherFlowFixture {
     fun stubStorage() {
         every { storageClient.createSignedUrls(any()) } returns emptyMap()
     }
+
+    /** 테스트끼리 DB를 함께 쓰므로 학생마다 유일한 아이디의 이메일을 붙여 준다. */
+    protected fun studentCommand(
+        userId: UUID,
+        schoolId: Long,
+        grade: Int,
+        classNumber: Int,
+        seatNumber: Int,
+        name: String,
+        loginId: String = "stu" + UUID.randomUUID().toString().replace("-", "").take(12),
+    ) = StudentProfileCommand.Create(
+        userId,
+        schoolId,
+        grade,
+        classNumber,
+        seatNumber,
+        name,
+        studentLoginEmailPolicy.emailOf(loginId),
+    )
 
     protected fun subjectId(name: String): Long =
         subjectService.findAll(SchoolLevel.MIDDLE).single { it.name == name }.id

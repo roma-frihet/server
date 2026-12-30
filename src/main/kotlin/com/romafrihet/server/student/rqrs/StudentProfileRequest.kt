@@ -45,4 +45,28 @@ class StudentProfileRequest private constructor() {
             name = requireNotNull(name).trim(),
         )
     }
+
+    /** 새 학년도에 바뀌는 값만 받는다. 학교, 이름, 아이디는 고칠 수 없다. */
+    @Schema(name = "StudentProfileRequestUpdate")
+    data class Update(
+        @field:NotNull
+        @field:Min(1)
+        @field:Max(MAX_GRADE)
+        val grade: Int?,
+        @field:NotNull
+        @field:Min(1)
+        @field:Max(MAX_CLASS_NUMBER)
+        val classNumber: Int?,
+        @field:NotNull
+        @field:Min(1)
+        @field:Max(MAX_SEAT_NUMBER)
+        val seatNumber: Int?,
+    ) {
+        fun toCommand(userId: UUID) = StudentProfileCommand.Update(
+            userId = userId,
+            grade = requireNotNull(grade),
+            classNumber = requireNotNull(classNumber),
+            seatNumber = requireNotNull(seatNumber),
+        )
+    }
 }

@@ -10,7 +10,9 @@ class StudentProfileCommand private constructor() {
         val classNumber: Int,
         val seatNumber: Int,
         val name: String,
-        /** 로그인에 쓴 계정이다. 학번 규칙과 맞는지 확인하는 데만 쓴다. */
+        /** 아이디를 읽는 토큰의 이메일이다. */
         val loginEmail: String?,
     )
+
+    data class Update(val userId: UUID, val grade: Int, val classNumber: Int, val seatNumber: Int)
 }

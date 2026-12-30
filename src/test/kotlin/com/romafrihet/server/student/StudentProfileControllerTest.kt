@@ -1,0 +1,107 @@
+package com.romafrihet.server.student
+
+import com.ninjasquad.springmockk.MockkBean
+import com.romafrihet.server.security.SecurityConfig
+import com.romafrihet.server.security.SecurityErrorHandlers
+import com.romafrihet.server.security.SupabaseJwtAuthenticationConverter
+import com.romafrihet.server.student.dto.StudentProfileDto
+import io.mockk.every
+import io.mockk.verify
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.security.oauth2.jwt.Jwt
+import org.springframework.security.oauth2.jwt.JwtDecoder
+import org.springframework.test.web.servlet.assertj.MockMvcTester
+import java.time.Instant
+import java.util.UUID
+
+@WebMvcTest(
+    controllers = [StudentProfileController::class],
+    properties = ["app.security.supabase-url=http://localhost:54321"],
+)
+@Import(SecurityConfig::class, SecurityErrorHandlers::class, SupabaseJwtAuthenticationConverter::class)
+class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
+    @MockkBean
+    private lateinit var studentProfileService: StudentProfileService
+
+    @MockkBean
+    private lateinit var studentPasswordService: StudentPasswordService
+
+    @MockkBean
+    private lateinit var jwtDecoder: JwtDecoder
+
+    private fun patch(body: String) = mvc.patch().uri("/api/v1/student-profiles/me")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body)
+
+    @Test
+    fun `학년 반 번호를 고치면 200과 고친 값을 돌려준다`() {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+        every { studentProfileService.update(any()) } returns dto()
+
+        val result = patch("""{"grade":3,"classNumber":2,"seatNumber":5}""")
+
+        assertThat(result).hasStatusOk().bodyJson().extractingPath("$.studentNumber").isEqualTo("30205")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"classNumber":2,"seatNumber":5}""",
+            """{"grade":3,"seatNumber":5}""",
+            """{"grade":3,"classNumber":2}""",
+            """{"grade":0,"classNumber":2,"seatNumber":5}""",
+            """{"grade":3,"classNumber":0,"seatNumber":5}""",
+            """{"grade":3,"classNumber":2,"seatNumber":0}""",
+        ],
+    )
+    fun `필드 하나라도 없거나 0이면 400이고 Service를 부르지 않는다`(body: String) {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+
+        assertThat(patch(body)).hasStatus(400)
+
+        verify(exactly = 0) { studentProfileService.update(any()) }
+    }
+
+    @Test
+    fun `토큰이 없으면 401이다`() {
+        val result = mvc.patch().uri("/api/v1/student-profiles/me")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"grade":3,"classNumber":2,"seatNumber":5}""")
+
+        assertThat(result).hasStatus(401)
+    }
+
+    private fun dto() = StudentProfileDto(
+        schoolId = 1L,
+        schoolName = "다원중학교",
+        grade = 3,
+        classNumber = 2,
+        seatNumber = 5,
+        studentNumber = "30205",
+        name = "홍길동",
+        loginId = "stu01",
+        mustChangePassword = false,
+    )
+
+    private fun studentJwt(): Jwt = Jwt
+        .withTokenValue(TOKEN)
+        .header("alg", "HS256")
+        .subject(UUID.randomUUID().toString())
+        .issuedAt(Instant.now())
+        .expiresAt(Instant.now().plusSeconds(60))
+        .claims { it["app_metadata"] = emptyMap<String, Any>() }
+        .build()
+
+    private companion object {
+        const val TOKEN = "token"
+    }
+}
