@@ -89,8 +89,8 @@ class QuestionService(
 
     /**
      * 푼 학생이 있어도 지운다. 점수는 저장하지 않고 남은 응답을 세서 만들므로 분자와 분모가 함께 줄어든다.
-     * 지금 열려 있는 반이 있으면 막는다. 풀고 있는 학생의 문제가 사라지면 next_index와 문제 수가
-     * 어긋나 남은 문제를 건너뛴다.
+     * 이어서 풀 수 있는 학생이 있으면 막는다. 문제가 사라지면 next_index와 문제 수가 어긋나
+     * 남은 문제를 건너뛴다. 닫은 차시는 다시 열 수 있으므로 푼 기록이 있으면 마감해야 지울 수 있다.
      */
     @Transactional
     fun delete(command: QuestionCommand.Delete) {
@@ -107,7 +107,7 @@ class QuestionService(
         val courseId = requireNotNull(question.course.id)
         val questionId = requireNotNull(question.id)
         applyDueSchedules(courseId)
-        validateNotOpen(courseId, question.lessonNumber)
+        validateDeletable(courseId, question.lessonNumber)
 
         val images = question.imageIds()
         // 응답은 문제와 보기를 모두 참조하므로 둘보다 먼저 지운다. 보기는 cascade로 함께 사라진다.
@@ -135,10 +135,13 @@ class QuestionService(
         }
     }
 
-    /** 지울 때의 조건. 더하는 것과 달리 푼 기록은 막지 않고, 지금 풀고 있을 수 있는 경우만 막는다. */
-    private fun validateNotOpen(courseId: Long, lessonNumber: Int) {
+    /** 지울 때의 조건. 더하는 것과 달리 마감한 차시는 막지 않고, 이어서 풀 수 있는 경우만 막는다. */
+    private fun validateDeletable(courseId: Long, lessonNumber: Int) {
         assertCheck(
             !lessonOpeningRepository.existsByClassroomCourseIdAndLessonNumberAndClosedAtIsNull(courseId, lessonNumber),
         ) { ErrorCode.LESSON_OPEN_NOW }
+        assertCheck(!attemptRepository.existsInUnfinishedLesson(courseId, lessonNumber)) {
+            ErrorCode.LESSON_NOT_FINISHED
+        }
     }
 }

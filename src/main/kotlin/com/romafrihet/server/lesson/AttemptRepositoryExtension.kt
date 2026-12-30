@@ -21,4 +21,7 @@ interface AttemptRepositoryExtension {
      * 확정된 응답을 되돌린다. 응답을 읽기 전에 불러야 앞 요청이 남긴 상태가 보인다.
      */
     fun queryForUpdate(classroomId: Long, lessonNumber: Int, userId: UUID): Attempt?
+
+    /** 푼 학생이 있는데 아직 마감되지 않은 반이 있는지 본다. 닫기만 한 차시는 다시 열어 이어서 풀 수 있다. */
+    fun existsInUnfinishedLesson(courseId: Long, lessonNumber: Int): Boolean
 }

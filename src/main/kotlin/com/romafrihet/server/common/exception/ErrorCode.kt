@@ -65,9 +65,10 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     LESSON_SCHEDULE_INVALID(HttpStatus.BAD_REQUEST, "LS022", "예약 시각이 올바르지 않습니다. 지금 이후로, 마감은 열기보다 뒤로 정해 주세요."),
     QUESTION_COPY_EMPTY(HttpStatus.BAD_REQUEST, "LS023", "복사할 문제가 없습니다."),
 
-    // 푼 기록이 있어도 지울 수 있지만, 지금 풀고 있는 학생이 있으면 막는다. 문제가 사라지면 그 학생의
-    // next_index와 문제 수가 어긋나 남은 문제를 건너뛰게 된다. 마감한 뒤에는 지울 수 있다.
+    // 이어서 풀 학생이 있으면 문제를 지우지 못한다. 문제가 사라지면 그 학생의 next_index와 문제 수가
+    // 어긋나 남은 문제를 건너뛰게 된다. 닫은 차시는 다시 열 수 있으므로 마감한 뒤에만 지울 수 있다.
     LESSON_OPEN_NOW(HttpStatus.CONFLICT, "LS024", "지금 열려 있는 차시입니다. 마감한 뒤에 지워 주세요."),
+    LESSON_NOT_FINISHED(HttpStatus.CONFLICT, "LS025", "푼 학생이 있는 차시입니다. 마감한 뒤에 지워 주세요."),
 
     // Student profile
     STUDENT_PROFILE_ALREADY_EXISTS(HttpStatus.CONFLICT, "SP001", "이미 가입 정보를 저장했습니다."),

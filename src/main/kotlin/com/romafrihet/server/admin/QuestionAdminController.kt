@@ -36,7 +36,8 @@ class QuestionAdminController(
     @Operation(
         operationId = "deleteQuestionByAdmin",
         summary = "문제 삭제",
-        description = "교사 삭제와 같은 규칙입니다. 학생이 푼 기록도 함께 지우고, 지금 열린 차시의 문제는 LS024로 막습니다.",
+        description = "교사 삭제와 같은 규칙입니다. 학생이 푼 기록도 함께 지우고, 지금 열린 차시의 문제는 LS024로, " +
+            "푼 학생이 있는데 마감하지 않은 차시의 문제는 LS025로 막습니다.",
     )
     @DeleteMapping("/{questionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
