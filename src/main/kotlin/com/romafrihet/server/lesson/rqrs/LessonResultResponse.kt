@@ -6,7 +6,7 @@ import com.romafrihet.server.lesson.dto.LessonResultQuestionDto
 import io.swagger.v3.oas.annotations.media.Schema
 
 class LessonResultResponse private constructor() {
-    /** 마감한 차시라 정답과 해설을 함께 내린다. */
+    /** 마감한 차시라 정답과 해설을 함께 내린다. 본인이 아직 풀고 있는 문제는 확정될 때까지 비어 있다. */
     @Schema(name = "LessonResultResponseQuestion")
     data class Question(
         val questionId: Long,

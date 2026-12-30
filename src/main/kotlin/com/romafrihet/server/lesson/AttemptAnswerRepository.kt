@@ -26,7 +26,7 @@ interface AttemptAnswerRepository :
 
     fun findByIdAndAttemptClassroomCourseUserId(id: Long, userId: UUID): AttemptAnswer?
 
-    /** 마감한 차시에서 맞히지 못한 문제다. 보기는 BatchSize에 맡긴다. */
+    /** 마감한 차시에서 맞히지 못한 문제다. 아직 푸는 중이면 정답이 드러나므로 넣지 않는다. 보기는 BatchSize에 맡긴다. */
     @Query(
         """
         select a from AttemptAnswer a
@@ -35,6 +35,7 @@ interface AttemptAnswerRepository :
         where t.classroom.id = :classroomId
           and t.userId = :userId
           and t.lessonNumber in :lessonNumbers
+          and a.isFinalized = true
           and a.finalResult <> com.romafrihet.server.lesson.QuestionResult.RIGHT
         order by t.lessonNumber desc, a.questionIndex asc
         """,
