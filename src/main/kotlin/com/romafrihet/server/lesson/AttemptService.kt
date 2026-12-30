@@ -12,6 +12,7 @@ import com.romafrihet.server.lesson.dto.CurrentQuestionDto
 import com.romafrihet.server.lesson.dto.FinalizedAnswerDto
 import com.romafrihet.server.lesson.dto.LessonResultDto
 import com.romafrihet.server.lesson.dto.LessonResultQuestionDto
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
@@ -46,27 +47,35 @@ class AttemptService(
         snapshot(load(command.userId, command.classroomId, command.lessonNumber))
     }.toDto()
 
-    fun start(command: AttemptCommand.Start): AttemptDto = inTransaction {
-        val lesson = load(command.userId, command.classroomId, command.lessonNumber)
-        assertCheck(lesson.opening.status == LessonStatus.OPEN) { ErrorCode.LESSON_NOT_OPEN }
+    /** 첫 문제를 동시에 두 번 시작하면 한쪽은 유일 제약에 걸린다. 다시 읽으면 먼저 만든 응시가 보인다. */
+    fun start(command: AttemptCommand.Start): AttemptDto {
+        val begin = {
+            val lesson = load(command.userId, command.classroomId, command.lessonNumber)
+            assertCheck(lesson.opening.status == LessonStatus.OPEN) { ErrorCode.LESSON_NOT_OPEN }
 
-        val attempt = lesson.attempt ?: attemptRepository.save(
-            Attempt.create(lesson.classroom, command.lessonNumber, command.userId),
-        )
-        assertCheck(attempt.phase != AttemptPhase.DONE) { ErrorCode.ATTEMPT_ALREADY_DONE }
-        assertCheck(command.questionIndex == attempt.nextIndex) { ErrorCode.ATTEMPT_OUT_OF_ORDER }
-
-        // 같은 문제로 다시 들어와도 마감 시각을 늘려 주지 않는다.
-        if (attempt.phase == AttemptPhase.READY) {
-            val question =
-                lesson.questions.getOrNull(command.questionIndex) ?: throw BusinessException(ErrorCode.NOT_FOUND)
-            attemptAnswerRepository.save(
-                AttemptAnswer.create(attempt, question, command.questionIndex, LocalDateTime.now(clock)),
+            val attempt = lesson.attempt ?: attemptRepository.save(
+                Attempt.create(lesson.classroom, command.lessonNumber, command.userId),
             )
-            attempt.startQuestion()
+            assertCheck(attempt.phase != AttemptPhase.DONE) { ErrorCode.ATTEMPT_ALREADY_DONE }
+            assertCheck(command.questionIndex == attempt.nextIndex) { ErrorCode.ATTEMPT_OUT_OF_ORDER }
+
+            // 같은 문제로 다시 들어와도 마감 시각을 늘려 주지 않는다.
+            if (attempt.phase == AttemptPhase.READY) {
+                val question =
+                    lesson.questions.getOrNull(command.questionIndex) ?: throw BusinessException(ErrorCode.NOT_FOUND)
+                attemptAnswerRepository.save(
+                    AttemptAnswer.create(attempt, question, command.questionIndex, LocalDateTime.now(clock)),
+                )
+                attempt.startQuestion()
+            }
+            snapshot(lesson.copy(attempt = attempt))
         }
-        snapshot(lesson.copy(attempt = attempt))
-    }.toDto()
+        return try {
+            inTransaction(begin)
+        } catch (_: DataIntegrityViolationException) {
+            inTransaction(begin)
+        }.toDto()
+    }
 
     fun saveDraft(command: AttemptCommand.Answer): AttemptDto = inTransaction {
         val lesson = load(command.userId, command.classroomId, command.lessonNumber)
@@ -139,6 +148,7 @@ class AttemptService(
 
     /**
      * 반에 연 적 있는 차시인지 확인하고 응시와 문제를 함께 읽는다.
+     * 응시는 잠그고 읽는다. 같은 학생의 요청이 겹쳐도 앞 요청이 끝난 상태에서 판단한다.
      * 읽기 전에 시간이 지난 응답부터 확정한다. 학생이 돌아오지 않아도 점수가 맞아야 한다.
      */
     private fun load(userId: UUID, classroomId: Long, lessonNumber: Int): LessonAttempt {
@@ -154,7 +164,7 @@ class AttemptService(
         val questions =
             questionRepository.findAllWithOptions(requireNotNull(classroom.course.id), lessonNumber)
         val attempt =
-            attemptRepository.findByClassroomIdAndLessonNumberAndUserId(classroomId, lessonNumber, userId)?.also {
+            attemptRepository.queryForUpdate(classroomId, lessonNumber, userId)?.also {
                 attemptFinalizer.finalizeExpired(listOf(it), mapOf(lessonNumber to questions.size))
             }
         return LessonAttempt(classroom, opening, questions, attempt)

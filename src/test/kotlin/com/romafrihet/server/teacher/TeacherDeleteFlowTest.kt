@@ -106,12 +106,43 @@ class TeacherDeleteFlowTest : TeacherFlowFixture() {
     }
 
     @Test
-    fun `푼 사람이 있어도 닫은 뒤에는 문제를 지우고 응답도 함께 사라진다`() {
+    fun `푼 사람이 있으면 닫기만 해서는 문제를 지우지 못한다`() {
         val classroomId = joinedClassroom()
         val question = createQuestion(lessonNumber = 1)
         openLesson(classroomId, 1)
         submit(classroomId, studentId, question, correct = true)
         closeLesson(classroomId, 1)
+
+        assertErrorCode(ErrorCode.LESSON_NOT_FINISHED) {
+            questionService.delete(QuestionCommand.Delete(teacherId, question))
+        }
+        assertThat(questionRepository.findById(question)).isPresent
+    }
+
+    @Test
+    fun `한 반을 마감해도 다른 반에 이어서 풀 학생이 있으면 문제를 지우지 못한다`() {
+        val finished = joinedClassroom(classNo = 1)
+        val closed = joinedClassroom(classNo = 2)
+        val question = createQuestion(lessonNumber = 1)
+        listOf(finished, closed).forEach {
+            openLesson(it, 1)
+            submit(it, studentId, question, correct = true)
+        }
+        finishLesson(finished, 1)
+        closeLesson(closed, 1)
+
+        assertErrorCode(ErrorCode.LESSON_NOT_FINISHED) {
+            questionService.delete(QuestionCommand.Delete(teacherId, question))
+        }
+    }
+
+    @Test
+    fun `푼 사람이 있어도 마감한 뒤에는 문제를 지우고 응답도 함께 사라진다`() {
+        val classroomId = joinedClassroom()
+        val question = createQuestion(lessonNumber = 1)
+        openLesson(classroomId, 1)
+        submit(classroomId, studentId, question, correct = true)
+        finishLesson(classroomId, 1)
 
         questionService.delete(QuestionCommand.Delete(teacherId, question))
 

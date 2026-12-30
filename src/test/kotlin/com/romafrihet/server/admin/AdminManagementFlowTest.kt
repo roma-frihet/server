@@ -139,6 +139,10 @@ class AdminManagementFlowTest : TeacherFlowFixture() {
             questionService.deleteAsAdmin(QuestionCommand.AdminDelete(solved))
         }
         closeLesson(classroomId, 1)
+        assertErrorCode(ErrorCode.LESSON_NOT_FINISHED) {
+            questionService.deleteAsAdmin(QuestionCommand.AdminDelete(solved))
+        }
+        finishLesson(classroomId, 1)
         questionService.deleteAsAdmin(QuestionCommand.AdminDelete(solved))
 
         assertThat(questionRepository.findById(solved)).isEmpty()
