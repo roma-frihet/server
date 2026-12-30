@@ -7,6 +7,7 @@ import com.romafrihet.server.course.command.CourseCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
 import io.mockk.every
 import io.mockk.mockk
+import jakarta.persistence.EntityManager
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.test.util.ReflectionTestUtils
@@ -26,6 +27,7 @@ class AttemptFinalizerTest {
         attemptAnswerRepository,
         properties,
         Clock.fixed(startedAt.plusSeconds(seconds).atZone(zone).toInstant(), zone),
+        mockk<EntityManager>(relaxed = true),
     )
 
     @Test
@@ -83,6 +85,7 @@ class AttemptFinalizerTest {
     }
 
     private fun givenExpired(vararg answers: AttemptAnswer) {
+        every { attemptAnswerRepository.queryExpiredAttemptIds(any(), any()) } returns listOf(ATTEMPT_ID)
         every {
             attemptAnswerRepository.findAllByAttemptIdInAndIsFinalizedFalseAndDeadlineLessThan(any(), any())
         } returns answers.toList()

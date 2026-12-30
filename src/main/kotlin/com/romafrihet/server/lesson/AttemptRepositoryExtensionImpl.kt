@@ -9,9 +9,11 @@ import com.romafrihet.server.classroom.QClassroomMembership
 import com.romafrihet.server.lesson.dto.LessonScoreQueryDto
 import com.romafrihet.server.lesson.projection.LessonAttemptCountProjection
 import com.romafrihet.server.lesson.projection.LessonScoreProjection
+import jakarta.persistence.LockModeType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
+import java.util.UUID
 
 /**
  * 연결된 학생과 그 반에서 열었던 차시를 곱해, 풀지 않은 학생도 행으로 남긴다.
@@ -106,4 +108,13 @@ class AttemptRepositoryExtensionImpl(private val queryFactory: JPAQueryFactory) 
         .where(attempt.classroom.course.id.eq(courseId))
         .groupBy(attempt.lessonNumber)
         .fetch()
+
+    override fun queryForUpdate(classroomId: Long, lessonNumber: Int, userId: UUID): Attempt? = queryFactory
+        .selectFrom(attempt)
+        .where(
+            attempt.classroom.id.eq(classroomId),
+            attempt.lessonNumber.eq(lessonNumber),
+            attempt.userId.eq(userId),
+        ).setLockMode(LockModeType.PESSIMISTIC_WRITE)
+        .fetchOne()
 }
