@@ -7,6 +7,8 @@ import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.lesson.command.AttemptCommand
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
+import com.romafrihet.server.report.StudentReportService
+import com.romafrihet.server.report.command.ReportCommand
 import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.student.StudentProfileService
 import com.romafrihet.server.student.command.StudentProfileCommand
@@ -33,6 +35,9 @@ class StudentFlowTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var attemptService: AttemptService
 
+    @Autowired
+    private lateinit var studentReportService: StudentReportService
+
     private fun saveProfile(userId: UUID = studentId, name: String = "홍길동") =
         studentProfileService.create(createCommand(userId, seatNumbers.incrementAndGet(), name))
 
@@ -52,7 +57,7 @@ class StudentFlowTest : TeacherFlowFixture() {
             content = "필요한 기체는?",
             imageId = null,
             timeLimitSec = 30,
-            explanation = null,
+            explanation = "광합성의 재료다",
             options = listOf(choice("이산화탄소", correct = true), choice("CO2", correct = true)),
         ),
     )
@@ -228,6 +233,52 @@ class StudentFlowTest : TeacherFlowFixture() {
             .containsExactly(QuestionResult.RIGHT, QuestionResult.RIGHT)
         assertThat(found.questions.map { it.question.id }).containsExactly(multipleChoice, shortAnswer)
         assertThat(found.questions.first().correctOptionId).isNotNull()
+    }
+
+    /** 마감해도 이미 시작한 문제는 제 시간까지 제출을 받는다. 그동안 다른 탭에서 정답을 볼 수 있으면 안 된다. */
+    @Test
+    fun `마감 뒤에도 풀고 있는 주관식의 정답과 해설은 제출한 뒤에만 보인다`() {
+        val classroomId = enrolledClassroom()
+        createQuestion(lessonNumber = 1)
+        createShortAnswer(lessonNumber = 1)
+        openingService.open(LessonOpeningCommand.Change(teacherId, classroomId, 1))
+        solveCorrectly(classroomId, index = 0)
+        attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 1))
+        openingService.finish(LessonOpeningCommand.Change(teacherId, classroomId, 1))
+        val query = AttemptCommand.Query(studentId, classroomId, 1)
+        val report = ReportCommand.StudentReport(studentId, classroomId)
+
+        val (solved, solving) = attemptService.findResult(query).questions
+        assertThat(solved.correctOptionId).isNotNull()
+        assertThat(solving.correctOptionId).isNull()
+        assertThat(solving.correctAnswer).isNull()
+        assertThat(solving.question.explanation).isNull()
+        assertThat(solving.question.options).isEmpty()
+        assertThat(studentReportService.findWrongQuestions(report)).isEmpty()
+        assertThat(studentReportService.findReport(report).recentWrongQuestions).isEmpty()
+
+        attemptService.submit(AttemptCommand.Answer(studentId, classroomId, 1, 1, null, "산소"))
+
+        val submitted = attemptService.findResult(query).questions.last()
+        assertThat(submitted.result).isEqualTo(QuestionResult.WRONG)
+        assertThat(submitted.correctAnswer).isEqualTo("이산화탄소")
+        assertThat(submitted.question.explanation).isEqualTo("광합성의 재료다")
+        assertThat(studentReportService.findWrongQuestions(report).single().correctAnswer).isEqualTo("이산화탄소")
+    }
+
+    @Test
+    fun `마감 뒤에도 풀고 있는 객관식은 보기만 보이고 정답은 표시되지 않는다`() {
+        val classroomId = enrolledClassroom()
+        createQuestion(lessonNumber = 1)
+        openingService.open(LessonOpeningCommand.Change(teacherId, classroomId, 1))
+        attemptService.start(AttemptCommand.Start(studentId, classroomId, 1, 0))
+        openingService.finish(LessonOpeningCommand.Change(teacherId, classroomId, 1))
+
+        val solving = attemptService.findResult(AttemptCommand.Query(studentId, classroomId, 1)).questions.single()
+
+        assertThat(solving.correctOptionId).isNull()
+        assertThat(solving.correctAnswer).isNull()
+        assertThat(solving.question.options).hasSize(2).noneMatch { it.isCorrect }
     }
 
     @Test

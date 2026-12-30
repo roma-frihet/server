@@ -109,7 +109,7 @@ class AttemptService(
         snapshot(lesson)
     }.toDto()
 
-    /** 마감한 차시만 전체 문제와 정답, 해설을 공개한다. */
+    /** 마감한 차시만 전체 문제와 정답, 해설을 공개한다. 본인이 아직 풀고 있는 문제의 정답은 뺀다. */
     fun findResult(command: AttemptCommand.Query): LessonResultDto {
         val (questions, answers, hasAttempt) = inTransaction {
             val lesson = load(command.userId, command.classroomId, command.lessonNumber)
@@ -132,14 +132,17 @@ class AttemptService(
                 val questionId = requireNotNull(question.id)
                 val answer = answers[questionId]
                 val correct = question.options.firstOrNull { it.isCorrect }
-                LessonResultQuestionDto(
-                    question = dtos.getValue(questionId),
-                    result = answer?.finalResult ?: QuestionResult.NONE,
-                    selectedOptionId = answer?.optionId,
-                    answerText = answer?.answerText,
-                    correctOptionId = correct?.id,
-                    correctAnswer = correct?.content,
-                )
+                val dto =
+                    LessonResultQuestionDto(
+                        question = dtos.getValue(questionId),
+                        result = answer?.finalResult ?: QuestionResult.NONE,
+                        selectedOptionId = answer?.optionId,
+                        answerText = answer?.answerText,
+                        correctOptionId = correct?.id,
+                        correctAnswer = correct?.content,
+                    )
+                // 마감해도 이미 시작한 문제는 제 시간까지 제출을 받는다. 확정되기 전에 정답을 주면 보고 낼 수 있다.
+                if (answer?.isFinalized == false) dto.withoutAnswer() else dto
             },
         )
     }
