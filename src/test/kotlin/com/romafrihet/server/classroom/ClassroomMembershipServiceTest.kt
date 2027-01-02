@@ -57,6 +57,7 @@ class ClassroomMembershipServiceTest {
                 StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null),
                 "hong_gd",
                 "AB23CD",
+                LocalDateTime.now(),
             )
     }
 

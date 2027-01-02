@@ -9,6 +9,8 @@ import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.student.dto.StudentProfileDto
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Service
@@ -18,6 +20,7 @@ class StudentProfileService(
     private val schoolRepository: SchoolRepository,
     private val studentLoginEmailPolicy: StudentLoginEmailPolicy,
     private val studentCodeGenerator: StudentCodeGenerator,
+    private val clock: Clock,
 ) {
     @Transactional
     fun create(command: StudentProfileCommand.Create): StudentProfileDto {
@@ -30,8 +33,11 @@ class StudentProfileService(
         assertCheck(!studentProfileRepository.existsByLoginId(loginId)) { ErrorCode.STUDENT_LOGIN_ID_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
         assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
+        assertCheck(school.kind.isSelfSignupAllowed(command.grade)) { ErrorCode.STUDENT_SELF_SIGNUP_NOT_ALLOWED }
         val studentCode = studentCodeGenerator.allocate(1).single()
-        return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId, studentCode)))
+        val profile =
+            StudentProfile.create(school, command, loginId, studentCode, ageConfirmedAt = LocalDateTime.now(clock))
+        return toDto(studentProfileRepository.save(profile))
     }
 
     @Transactional
@@ -39,6 +45,10 @@ class StudentProfileService(
         val profile = studentProfileRepository.findByUserId(command.userId)
             ?: throw BusinessException(ErrorCode.STUDENT_PROFILE_REQUIRED)
         assertCheck(profile.school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
+        // 중3으로 가입한 뒤 학년을 낮춰 우회하지 못하게 한다. 확인 시각이 없는 학생은 예전처럼 고친다.
+        assertCheck(profile.ageConfirmedAt == null || profile.school.kind.isSelfSignupAllowed(command.grade)) {
+            ErrorCode.STUDENT_SELF_SIGNUP_NOT_ALLOWED
+        }
         profile.update(command)
         return toDto(profile)
     }

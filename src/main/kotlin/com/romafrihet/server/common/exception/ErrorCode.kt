@@ -79,6 +79,11 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
     STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "학생 아이디 계정으로 가입해야 합니다."),
     STUDENT_LOGIN_ID_DUPLICATED(HttpStatus.CONFLICT, "SP005", "이미 사용 중인 아이디입니다."),
+    STUDENT_SELF_SIGNUP_NOT_ALLOWED(
+        HttpStatus.FORBIDDEN,
+        "SP006",
+        "초등학생과 중학교 1·2학년은 선생님이 만들어 준 계정을 써야 합니다.",
+    ),
 
     // Student account
     STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE(HttpStatus.CONFLICT, "SA001", "아이디를 만들지 못했습니다. 다시 시도해 주세요."),

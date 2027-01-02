@@ -28,7 +28,8 @@ class StudentProfileController(
     @Operation(
         operationId = "createStudentProfile",
         summary = "학생 가입 정보 저장",
-        description = "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학생 아이디 형식이어야 합니다.",
+        description = "Supabase 가입 직후 학교, 학번, 이름을 저장합니다. 가입에 쓴 계정이 학생 아이디 형식이어야 합니다. " +
+            "만 14세 이상 확인이 필요하고, 초등학생과 중학교 1·2학년은 가입할 수 없습니다.",
     )
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -48,7 +49,8 @@ class StudentProfileController(
     @Operation(
         operationId = "updateMyStudentProfile",
         summary = "내 학년 반 번호 수정",
-        description = "새 학년도에 학년·반·번호가 바뀌면 고칩니다. 이미 합류한 반의 번호는 바뀌지 않습니다.",
+        description = "새 학년도에 학년·반·번호가 바뀌면 고칩니다. 이미 합류한 반의 번호는 바뀌지 않습니다. " +
+            "스스로 가입한 학생은 가입할 수 없는 학년으로 바꿀 수 없습니다.",
     )
     @PatchMapping("/me")
     fun update(@Valid @RequestBody request: StudentProfileRequest.Update): StudentProfileResponse.Result =

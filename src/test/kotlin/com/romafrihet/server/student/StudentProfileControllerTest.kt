@@ -82,6 +82,29 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
         verify(exactly = 0) { studentProfileService.update(any()) }
     }
 
+    private fun post(ageConfirmed: String) = mvc.post().uri("/api/v1/student-profiles")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("""{"schoolId":1,"grade":3,"classNumber":2,"seatNumber":5,"name":"홍길동"$ageConfirmed}""")
+
+    @Test
+    fun `만 14세 이상이라고 확인하면 201이다`() {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+        every { studentProfileService.create(any()) } returns dto()
+
+        assertThat(post(""","ageConfirmed":true""")).hasStatus(201)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["", ""","ageConfirmed":null""", ""","ageConfirmed":false"""])
+    fun `만 14세 확인이 없거나 null이거나 false면 400이고 Service를 부르지 않는다`(ageConfirmed: String) {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+
+        assertThat(post(ageConfirmed)).hasStatus(400)
+
+        verify(exactly = 0) { studentProfileService.create(any()) }
+    }
+
     @Test
     fun `토큰이 없으면 401이다`() {
         val result = mvc.patch().uri("/api/v1/student-profiles/me")

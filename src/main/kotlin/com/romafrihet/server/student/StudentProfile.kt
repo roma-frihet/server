@@ -85,6 +85,11 @@ class StudentProfile private constructor(
     var consentFormVersion: String? = null
         protected set
 
+    /** 스스로 가입한 학생이 만 14세 이상이라고 확인한 시각이다. 교사가 만들었거나 이 확인이 생기기 전 가입이면 null이다. */
+    @Column(name = "age_confirmed_at", updatable = false)
+    var ageConfirmedAt: LocalDateTime? = null
+        protected set
+
     /** 교사가 초기화하면 임시 비밀번호가 되고, 학생이 새로 정할 때까지 표시가 남는다. */
     fun markPasswordReset() {
         mustChangePassword = true
@@ -110,6 +115,7 @@ class StudentProfile private constructor(
             command: StudentProfileCommand.Create,
             loginId: String,
             studentCode: String,
+            ageConfirmedAt: LocalDateTime,
         ): StudentProfile = StudentProfile(
             userId = command.userId,
             school = school,
@@ -119,7 +125,7 @@ class StudentProfile private constructor(
             name = command.name,
             loginId = loginId,
             studentCode = studentCode,
-        )
+        ).apply { this.ageConfirmedAt = ageConfirmedAt }
 
         /** 비밀번호를 교사도 알기 때문에 학생이 새로 정할 때까지 변경 표시를 둔다. */
         fun createByTeacher(school: School, command: StudentProfileCommand.CreateByTeacher): StudentProfile =

@@ -4,11 +4,17 @@ import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.classroom.command.ClassroomCommand
 import com.romafrihet.server.classroom.command.ClassroomMembershipCommand
 import com.romafrihet.server.common.exception.ErrorCode
+import com.romafrihet.server.school.NeisSchool
+import com.romafrihet.server.school.School
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.student.command.StudentProfileCommand
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.random.Random
 
 class StudentProfileUpdateTest : TeacherFlowFixture() {
     @Autowired
@@ -17,8 +23,28 @@ class StudentProfileUpdateTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var studentProfileRepository: StudentProfileRepository
 
+    @Autowired
+    private lateinit var studentCodeGenerator: StudentCodeGenerator
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
+
+    /** 중학교는 3학년부터만 스스로 가입할 수 있어, 학년이 바뀌는 것을 보려면 고등학교에서 가입한다. */
+    private val highSchoolId by lazy {
+        val neis = NeisSchool(
+            officeCode = "B10",
+            officeName = "서울특별시교육청",
+            schoolCode = Random.nextInt(1_000_000, 9_999_999).toString(),
+            name = "새고등학교",
+            kind = SchoolKind.HIGH,
+            region = "서울특별시",
+            address = null,
+        )
+        requireNotNull(schoolRepository.save(School.create(neis, LocalDateTime.now())).id)
+    }
+
     private fun saveProfile(userId: UUID = studentId, seatNumber: Int = 7) =
-        studentProfileService.create(studentCommand(userId, schoolId, 2, 1, seatNumber, "홍길동"))
+        studentProfileService.create(studentCommand(userId, highSchoolId, 2, 1, seatNumber, "홍길동"))
 
     private fun joinCode(classNo: Int): String {
         val classroomId = classroomService.create(ClassroomCommand.Create(teacherId, courseId, classNo)).id
@@ -76,6 +102,53 @@ class StudentProfileUpdateTest : TeacherFlowFixture() {
         }
 
         assertThat(requireNotNull(studentProfileRepository.findByUserId(studentId)).grade).isEqualTo(2)
+    }
+
+    @Test
+    fun `스스로 가입한 학생은 중2로 낮출 수 없고 값은 그대로다`() {
+        studentProfileService.create(studentCommand(studentId, schoolId, 3, 1, 7, "홍길동"))
+
+        assertErrorCode(ErrorCode.STUDENT_SELF_SIGNUP_NOT_ALLOWED) {
+            studentProfileService.update(StudentProfileCommand.Update(studentId, 2, 2, 5))
+        }
+
+        val kept = requireNotNull(studentProfileService.find(studentId))
+        assertThat(kept.studentNumber).isEqualTo("30107")
+    }
+
+    @Test
+    fun `이 기능 전에 가입한 학생은 중1에서 중2로 고칠 수 있다`() {
+        studentProfileService.create(studentCommand(studentId, schoolId, 3, 1, 7, "홍길동"))
+        jdbcTemplate.update(
+            "update student_profiles set age_confirmed_at = null, grade = 1 where user_id = ?",
+            studentId,
+        )
+
+        val updated = studentProfileService.update(StudentProfileCommand.Update(studentId, 2, 2, 5))
+
+        assertThat(updated.studentNumber).isEqualTo("20205")
+    }
+
+    @Test
+    fun `선생님이 만든 학생은 중1에서 중2로 고칠 수 있다`() {
+        val command = StudentProfileCommand.CreateByTeacher(
+            userId = studentId,
+            grade = 1,
+            classNumber = 1,
+            seatNumber = 7,
+            name = "홍길동",
+            loginId = "stu" + UUID.randomUUID().toString().replace("-", "").take(12),
+            studentCode = studentCodeGenerator.allocate(1).single(),
+            createdByUserId = teacherId,
+            consentConfirmedAt = LocalDateTime.now(),
+            consentFormVersion = "1.0",
+        )
+        val school = schoolRepository.findById(schoolId).orElseThrow()
+        studentProfileRepository.save(StudentProfile.createByTeacher(school, command))
+
+        val updated = studentProfileService.update(StudentProfileCommand.Update(studentId, 2, 2, 5))
+
+        assertThat(updated.studentNumber).isEqualTo("20205")
     }
 
     @Test
