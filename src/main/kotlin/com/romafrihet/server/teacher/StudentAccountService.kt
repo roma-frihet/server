@@ -25,6 +25,8 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
@@ -54,7 +56,7 @@ class StudentAccountService(
     fun create(command: StudentAccountCommand.Create): StudentAccountCreationDto {
         val consentConfirmedAt = LocalDateTime.now(clock)
         val (rows, outOfRange) = inTransaction { prepare(command) }
-        val provisioning = Provisioning()
+        val provisioning = Provisioning(deadline = clock.instant() + PROVISION_TIMEOUT)
         var completed = false
         try {
             provision(rows, provisioning)
@@ -100,12 +102,14 @@ class StudentAccountService(
     private fun createUser(row: Row, provisioning: Provisioning): ErrorCode? {
         repeat(MAX_CREATE_ATTEMPTS) { attempt ->
             val loginId = row.loginId.takeIf { attempt == 0 } ?: studentLoginIdAllocator.allocate(1).firstOrNull()
-            val errorCode =
-                if (loginId == null) {
-                    ErrorCode.STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE
-                } else {
-                    tryCreateUser(row, loginId, provisioning)
-                }
+            val errorCode = when {
+                // 느린 응답이 학생 수만큼 쌓이면 화면이 먼저 끊겨 비밀번호를 못 받는다. 만든 학생까지만 돌려준다.
+                clock.instant() >= provisioning.deadline -> ErrorCode.AUTH_PROVIDER_UNAVAILABLE
+
+                loginId == null -> ErrorCode.STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE
+
+                else -> tryCreateUser(row, loginId, provisioning)
+            }
             if (errorCode != ErrorCode.STUDENT_LOGIN_ID_DUPLICATED) return errorCode
         }
         return ErrorCode.STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE
@@ -223,7 +227,7 @@ class StudentAccountService(
     /** 비밀번호가 toString으로 새지 않게 data class로 만들지 않는다. */
     private class Account(val row: Row, val userId: UUID, val loginId: String, val password: String)
 
-    private class Provisioning {
+    private class Provisioning(val deadline: Instant) {
         val accounts = mutableListOf<Account>()
         val failed = mutableListOf<FailedStudentAccountDto>()
 
@@ -235,6 +239,9 @@ class StudentAccountService(
 
     private companion object {
         const val MAX_CREATE_ATTEMPTS = 3
+
+        /** 이 시간이 지나면 새로 부르지 않는다. 이미 부른 호출은 클라이언트의 시간 제한까지 기다린다. */
+        val PROVISION_TIMEOUT: Duration = Duration.ofSeconds(30)
 
         /** createUser가 알려 주는 실패다. 요청 전체가 아니라 행의 실패로 다룬다. */
         val ROW_FAILURES = setOf(ErrorCode.STUDENT_LOGIN_ID_DUPLICATED, ErrorCode.AUTH_PROVIDER_UNAVAILABLE)
