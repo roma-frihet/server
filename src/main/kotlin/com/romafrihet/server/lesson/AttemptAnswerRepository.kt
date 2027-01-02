@@ -90,7 +90,10 @@ interface AttemptAnswerRepository :
     )
     fun findResponseCounts(classroomIds: Collection<Long>, lessonNumber: Int): List<ClassroomResponseCountProjection>
 
-    fun deleteAllByAttemptId(attemptId: Long)
+    /** 한 학생의 여러 응시를 지울 때 쓴다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from AttemptAnswer a where a.attempt.id in :attemptIds")
+    fun deleteAllByAttemptIdIn(attemptIds: Collection<Long>)
 
     /** 반이나 차시를 통째로 지울 때 쓴다. 응시 하나씩 돌면 인원수만큼 쿼리가 나가므로 한 번에 지운다. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

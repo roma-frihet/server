@@ -36,6 +36,9 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
     @MockkBean
     private lateinit var studentAccountService: StudentAccountService
 
+    @MockkBean(relaxUnitFun = true)
+    private lateinit var studentAccountDeletionService: StudentAccountDeletionService
+
     @MockkBean
     private lateinit var jwtDecoder: JwtDecoder
 
@@ -101,6 +104,25 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
         verify(exactly = 0) { studentAccountService.create(any()) }
     }
 
+    @Test
+    fun `계정을 지우면 204다`() {
+        every { jwtDecoder.decode(TOKEN) } returns jwt("teacher")
+
+        assertThat(delete()).hasStatus(204)
+
+        verify(exactly = 1) { studentAccountDeletionService.delete(StudentAccountCommand.Delete(teacherId, 3L, 11L)) }
+    }
+
+    @Test
+    fun `교사가 아니면 지울 수 없다`() {
+        every { jwtDecoder.decode(TOKEN) } returns jwt(null)
+
+        assertThat(delete()).hasStatus(403)
+        assertThat(mvc.delete().uri("$URI/11")).hasStatus(401)
+
+        verify(exactly = 0) { studentAccountDeletionService.delete(any()) }
+    }
+
     /** Spring MVC는 DEBUG에서 응답 객체의 toString을 로그에 남긴다. */
     @Test
     fun `응답의 문자열 표현에 비밀번호와 학생 정보가 없다`() {
@@ -112,6 +134,8 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
         .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
+
+    private fun delete() = mvc.delete().uri("$URI/11").header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
 
     private fun creation() = StudentAccountCreationDto(
         created = listOf(

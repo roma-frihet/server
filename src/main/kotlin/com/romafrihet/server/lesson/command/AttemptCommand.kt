@@ -18,6 +18,9 @@ class AttemptCommand private constructor() {
 
     data class DeleteAllInClassroom(val classroomId: Long, val userId: UUID)
 
+    /** 학생 계정을 지울 때 그 학생이 속한 모든 반의 응시를 지운다. */
+    data class DeleteAllOfStudent(val userId: UUID, val classroomIds: Collection<Long>)
+
     /** 반을 지울 때 그 반의 모든 학생 응시를 지운다. */
     data class DeleteAllInClassrooms(val classroomIds: Collection<Long>)
 

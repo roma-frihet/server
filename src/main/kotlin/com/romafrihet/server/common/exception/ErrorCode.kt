@@ -92,6 +92,16 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
         "SA002",
         "동의서가 새로 바뀌었습니다. 화면을 새로 고쳐 새 동의서로 동의를 받아 주세요.",
     ),
+    STUDENT_ACCOUNT_NOT_CREATED_BY_TEACHER(
+        HttpStatus.CONFLICT,
+        "SA003",
+        "직접 만든 학생 계정만 삭제할 수 있습니다. 반에서 빼려면 내보내기를 써 주세요.",
+    ),
+    STUDENT_ACCOUNT_IN_OTHER_CLASSROOM(
+        HttpStatus.CONFLICT,
+        "SA004",
+        "다른 선생님의 반에도 있는 학생이라 계정을 삭제할 수 없습니다.",
+    ),
 
     // School
     SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),

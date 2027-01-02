@@ -6,6 +6,7 @@ import com.romafrihet.server.classroom.ClassroomRepository
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.common.exception.assertCheck
+import com.romafrihet.server.common.exception.assertCheckNotNull
 import com.romafrihet.server.lesson.command.AttemptCommand
 import com.romafrihet.server.lesson.dto.AttemptDto
 import com.romafrihet.server.lesson.dto.CurrentQuestionDto
@@ -53,9 +54,13 @@ class AttemptService(
             val lesson = load(command.userId, command.classroomId, command.lessonNumber)
             assertCheck(lesson.opening.status == LessonStatus.OPEN) { ErrorCode.LESSON_NOT_OPEN }
 
-            val attempt = lesson.attempt ?: attemptRepository.save(
-                Attempt.create(lesson.classroom, command.lessonNumber, command.userId),
-            )
+            val attempt = lesson.attempt ?: run {
+                // 그사이 교사가 계정을 지웠으면 주인 없는 응시가 남는다. 만들기 전에 멤버십을 잠그고 다시 본다.
+                assertCheckNotNull(classroomMembershipRepository.queryForShare(command.classroomId, command.userId)) {
+                    ErrorCode.FORBIDDEN
+                }
+                attemptRepository.save(Attempt.create(lesson.classroom, command.lessonNumber, command.userId))
+            }
             assertCheck(attempt.phase != AttemptPhase.DONE) { ErrorCode.ATTEMPT_ALREADY_DONE }
             assertCheck(command.questionIndex == attempt.nextIndex) { ErrorCode.ATTEMPT_OUT_OF_ORDER }
 

@@ -118,6 +118,13 @@ class AttemptRepositoryExtensionImpl(private val queryFactory: JPAQueryFactory) 
         ).setLockMode(LockModeType.PESSIMISTIC_WRITE)
         .fetchOne()
 
+    override fun queryAllForUpdate(classroomIds: Collection<Long>, userId: UUID): List<Attempt> = queryFactory
+        .selectFrom(attempt)
+        .where(attempt.classroom.id.`in`(classroomIds), attempt.userId.eq(userId))
+        .orderBy(attempt.id.asc())
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+        .fetch()
+
     override fun existsInUnfinishedLesson(courseId: Long, lessonNumber: Int): Boolean = queryFactory
         .selectOne()
         .from(attempt)

@@ -2,21 +2,28 @@ package com.romafrihet.server.teacher
 
 import com.romafrihet.server.common.web.ApiPaths
 import com.romafrihet.server.common.web.BaseController
+import com.romafrihet.server.teacher.command.StudentAccountCommand
 import com.romafrihet.server.teacher.rqrs.StudentAccountRequest
 import com.romafrihet.server.teacher.rqrs.StudentAccountResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.ResponseStatus
 import org.springframework.web.bind.annotation.RestController
 
 @Tag(name = "교사 - 학생 계정")
 @RestController
 @RequestMapping("${ApiPaths.TEACHER_V1}/classrooms/{classroomId}/student-accounts")
-class StudentAccountTeacherController(private val studentAccountService: StudentAccountService) : BaseController {
+class StudentAccountTeacherController(
+    private val studentAccountService: StudentAccountService,
+    private val studentAccountDeletionService: StudentAccountDeletionService,
+) : BaseController {
     /** 일부 행만 성공할 수 있는 처리 결과라 201이 아니라 200이다. */
     @Operation(
         operationId = "createStudentAccounts",
@@ -33,4 +40,15 @@ class StudentAccountTeacherController(private val studentAccountService: Student
     ): StudentAccountResponse.Creation = StudentAccountResponse.Creation.of(
         studentAccountService.create(request.toCommand(getUserId(), classroomId)),
     )
+
+    @Operation(
+        operationId = "deleteStudentAccount",
+        summary = "학생 계정 삭제",
+        description = "직접 만든 학생 계정을 지웁니다. 로그인 계정과 가입 정보, 모든 반의 연결과 푼 기록이 함께 사라지고 " +
+            "되돌릴 수 없습니다. 다른 교사의 반에도 있는 학생은 지울 수 없습니다. 실패하면 다시 요청하면 됩니다.",
+    )
+    @DeleteMapping("/{membershipId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun delete(@PathVariable classroomId: Long, @PathVariable membershipId: Long) =
+        studentAccountDeletionService.delete(StudentAccountCommand.Delete(getUserId(), classroomId, membershipId))
 }

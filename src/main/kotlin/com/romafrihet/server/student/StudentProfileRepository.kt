@@ -4,6 +4,7 @@ import com.romafrihet.server.student.projection.StudentAccountProjection
 import com.romafrihet.server.student.projection.StudentSchoolCountProjection
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
+import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.util.UUID
 
@@ -16,6 +17,10 @@ interface StudentProfileRepository :
     fun existsByUserId(userId: UUID): Boolean
 
     fun existsByLoginId(loginId: String): Boolean
+
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from StudentProfile p where p.userId = :userId")
+    fun deleteByUserId(userId: UUID)
 
     @Query("select p.loginId from StudentProfile p where p.loginId in :loginIds")
     fun findLoginIdsIn(loginIds: Collection<String>): List<String>
