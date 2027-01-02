@@ -49,19 +49,18 @@ class SupabaseAuthClient(properties: SupabaseAuthProperties, builder: RestClient
         throw failure(e, userId, "계정 생성")
     }
 
-    /** 이미 없는 계정이면 지워진 것으로 본다. */
-    fun deleteUser(userId: UUID) {
-        try {
-            client
-                .delete()
-                .uri("/admin/users/{id}", userId)
-                .retrieve()
-                .toBodilessEntity()
-        } catch (_: HttpClientErrorException.NotFound) {
-            return
-        } catch (e: RestClientException) {
-            throw failure(e, userId, "계정 삭제")
-        }
+    /** 지웠으면 true, 이미 없는 계정이면 false다. 둘 다 실패가 아니다. */
+    fun deleteUser(userId: UUID): Boolean = try {
+        client
+            .delete()
+            .uri("/admin/users/{id}", userId)
+            .retrieve()
+            .toBodilessEntity()
+        true
+    } catch (_: HttpClientErrorException.NotFound) {
+        false
+    } catch (e: RestClientException) {
+        throw failure(e, userId, "계정 삭제")
     }
 
     fun updateEmail(userId: UUID, email: String) {

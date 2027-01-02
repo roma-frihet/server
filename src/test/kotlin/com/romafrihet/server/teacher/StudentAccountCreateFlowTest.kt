@@ -64,7 +64,10 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
     private val calls = mutableListOf<CreateUserCall>()
 
     @BeforeEach
-    fun acceptEveryUser() = stubCreateUser { }
+    fun acceptEveryUser() {
+        stubCreateUser { }
+        every { supabaseAuthClient.deleteUser(any()) } returns true
+    }
 
     @Test
     fun `만든 학생은 바로 반에 들어가고 비밀번호를 바꿔야 한다`() {
@@ -130,6 +133,7 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
         }
         every { supabaseAuthClient.deleteUser(any()) } answers {
             active += TransactionSynchronizationManager.isActualTransactionActive()
+            true
         }
 
         accountService.create(command(classroomId, student(1), student(2)))
@@ -197,6 +201,30 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
             .containsExactly(calls[0].userId)
     }
 
+    /** 늦게 처리된 생성 요청이 지우기보다 나중에 끝날 수 있다. 지워졌다고 믿지 않고 확인할 수 있게 남긴다. */
+    @Test
+    fun `지우려던 계정이 없으면 생성 여부를 모른다고 userId를 남긴다`(output: CapturedOutput) {
+        val classroomId = createClassroom()
+        stubCreateUser { throw BusinessException(ErrorCode.AUTH_PROVIDER_UNAVAILABLE) }
+        every { supabaseAuthClient.deleteUser(any()) } returns false
+
+        accountService.create(command(classroomId, student(1)))
+
+        assertThat(output.all.lines()).anyMatch {
+            it.contains("생성 여부") && it.contains(calls.single().userId.toString())
+        }
+    }
+
+    @Test
+    fun `계정을 지웠으면 생성 여부를 모른다고 남기지 않는다`(output: CapturedOutput) {
+        val classroomId = createClassroom()
+        stubCreateUser { throw BusinessException(ErrorCode.AUTH_PROVIDER_UNAVAILABLE) }
+
+        accountService.create(command(classroomId, student(1)))
+
+        assertThat(output.all).doesNotContain("생성 여부")
+    }
+
     @Test
     fun `실패한 행은 이유가 달라도 요청 순서대로 온다`() {
         val classroomId = createClassroom()
@@ -215,6 +243,7 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
         stubCreateUser { if (calls.size == 3) classroomRepository.deleteById(classroomId) }
         every { supabaseAuthClient.deleteUser(any()) } answers {
             if (firstArg<UUID>() == calls[0].userId) throw BusinessException(ErrorCode.AUTH_PROVIDER_UNAVAILABLE)
+            true
         }
 
         assertErrorCode(ErrorCode.NOT_FOUND) {

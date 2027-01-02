@@ -208,6 +208,8 @@ class StudentAccountService(
     /** 하나를 못 지워도 나머지를 지우고, 원래 결과나 예외를 가리지 않는다. */
     private fun deleteQuietly(userId: UUID) {
         runCatching { supabaseAuthClient.deleteUser(userId) }
+            // 늦게 처리된 생성 요청이 지우기보다 나중에 끝나면 계정이 남는다. 지워졌다고 보지 않는다.
+            .onSuccess { if (!it) logger.warn("지울 학생 계정이 없어 생성 여부를 알 수 없습니다. user={}", userId) }
             .onFailure { logger.error("만들다 만 학생 계정을 지우지 못했습니다. user={}", userId) }
     }
 

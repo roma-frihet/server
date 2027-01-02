@@ -81,12 +81,12 @@ class SupabaseAuthClientTest {
     }
 
     @Test
-    fun `삭제는 200이면 끝나고 404도 정상으로 본다`() {
-        client.deleteUser(userId)
+    fun `삭제는 200이면 true이고 이미 없으면 false다`() {
+        assertThat(client.deleteUser(userId)).isTrue()
 
         status = 404
         body = """{"code":404,"error_code":"user_not_found","msg":"User not found"}"""
-        client.deleteUser(userId)
+        assertThat(client.deleteUser(userId)).isFalse()
 
         assertThat(requests).hasSize(2).allSatisfy {
             assertThat(it.method).isEqualTo("DELETE")
