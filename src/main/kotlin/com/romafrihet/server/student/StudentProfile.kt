@@ -59,7 +59,7 @@ class StudentProfile private constructor(
         protected set
 
     /** 학번이 아니라 아이디가 로그인 계정이다. 토큰의 이메일에서 읽은 소문자 로컬파트다. */
-    @Column(name = "login_id", nullable = false, updatable = false, length = 50)
+    @Column(name = "login_id", nullable = false, length = 50)
     var loginId: String = loginId
         protected set
 
@@ -97,6 +97,11 @@ class StudentProfile private constructor(
 
     fun markPasswordChanged() {
         mustChangePassword = false
+    }
+
+    /** 로그인 이메일은 Supabase에 있다. 부르는 쪽이 함께 바꿔야 한다. */
+    fun changeLoginId(loginId: String) {
+        this.loginId = loginId
     }
 
     /** 이미 합류한 반 멤버십의 학번은 합류 때의 스냅샷이라 바뀌지 않는다. */

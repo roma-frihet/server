@@ -2,6 +2,7 @@ package com.romafrihet.server.student
 
 import com.romafrihet.server.common.web.ApiPaths
 import com.romafrihet.server.common.web.BaseController
+import com.romafrihet.server.student.rqrs.StudentLoginIdRequest
 import com.romafrihet.server.student.rqrs.StudentPasswordRequest
 import com.romafrihet.server.student.rqrs.StudentProfileRequest
 import com.romafrihet.server.student.rqrs.StudentProfileResponse
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController
 class StudentProfileController(
     private val studentProfileService: StudentProfileService,
     private val studentPasswordService: StudentPasswordService,
+    private val studentLoginIdService: StudentLoginIdService,
 ) : BaseController {
     @Operation(
         operationId = "createStudentProfile",
@@ -55,6 +57,16 @@ class StudentProfileController(
     @PatchMapping("/me")
     fun update(@Valid @RequestBody request: StudentProfileRequest.Update): StudentProfileResponse.Result =
         StudentProfileResponse.Result.of(studentProfileService.update(request.toCommand(getUserId())))
+
+    @Operation(
+        operationId = "changeMyLoginId",
+        summary = "내 아이디 변경",
+        description = "다음 로그인부터 새 아이디를 씁니다. 비밀번호와 고유 코드, 합류한 반은 그대로입니다. " +
+            "이미 쓰는 아이디면 SP005입니다.",
+    )
+    @PatchMapping("/me/login-id")
+    fun changeLoginId(@Valid @RequestBody request: StudentLoginIdRequest.Change): StudentProfileResponse.Result =
+        StudentProfileResponse.Result.of(studentLoginIdService.change(request.toCommand(getUserId())))
 
     @Operation(
         operationId = "changeMyPassword",

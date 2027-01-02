@@ -4,6 +4,7 @@ import com.ninjasquad.springmockk.MockkBean
 import com.romafrihet.server.security.SecurityConfig
 import com.romafrihet.server.security.SecurityErrorHandlers
 import com.romafrihet.server.security.SupabaseJwtAuthenticationConverter
+import com.romafrihet.server.student.command.StudentLoginIdCommand
 import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.student.dto.StudentProfileDto
 import io.mockk.every
@@ -35,6 +36,9 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
 
     @MockkBean
     private lateinit var studentPasswordService: StudentPasswordService
+
+    @MockkBean
+    private lateinit var studentLoginIdService: StudentLoginIdService
 
     @MockkBean
     private lateinit var jwtDecoder: JwtDecoder
@@ -140,6 +144,54 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
             .bodyJson().extractingPath("$.code").isEqualTo("C001")
 
         verify(exactly = 0) { studentProfileService.create(any()) }
+    }
+
+    private fun patchLoginId(body: String) = mvc.patch().uri("/api/v1/student-profiles/me/login-id")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body)
+
+    @Test
+    fun `아이디를 바꾸면 200과 바뀐 아이디를 돌려준다`() {
+        val jwt = studentJwt()
+        every { jwtDecoder.decode(TOKEN) } returns jwt
+        every {
+            studentLoginIdService.change(StudentLoginIdCommand.Change(UUID.fromString(jwt.subject), "kim_01"))
+        } returns dto().copy(loginId = "kim_01")
+
+        assertThat(patchLoginId("""{"loginId":"kim_01"}""")).hasStatusOk()
+            .bodyJson().extractingPath("$.loginId").isEqualTo("kim_01")
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            """{"loginId":"abc"}""",
+            """{"loginId":"a12345678901234567890"}""",
+            """{"loginId":"1abc"}""",
+            """{"loginId":"ab-cd"}""",
+            """{"loginId":"Kim_01"}""",
+            """{"loginId":"kim_01\n"}""",
+            """{"loginId":""}""",
+            """{"loginId":null}""",
+            """{}""",
+        ],
+    )
+    fun `아이디 규칙에 맞지 않으면 400이고 Service를 부르지 않는다`(body: String) {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+
+        assertThat(patchLoginId(body)).hasStatus(400).bodyJson().extractingPath("$.code").isEqualTo("C001")
+
+        verify(exactly = 0) { studentLoginIdService.change(any()) }
+    }
+
+    @Test
+    fun `토큰이 없으면 아이디를 바꿀 수 없다`() {
+        val result = mvc.patch().uri("/api/v1/student-profiles/me/login-id")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("""{"loginId":"kim_01"}""")
+
+        assertThat(result).hasStatus(401)
     }
 
     @Test

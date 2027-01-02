@@ -27,7 +27,9 @@ class StudentLoginEmailPolicy(private val properties: StudentLoginProperties) {
 
     fun isValidLoginId(loginId: String): Boolean = LOGIN_ID_REGEX.matches(loginId)
 
-    private companion object {
-        val LOGIN_ID_REGEX = Regex("^[a-z][a-z0-9_]{3,19}$")
+    companion object {
+        /** 요청 검증도 같은 값을 쓴다. */
+        const val LOGIN_ID_PATTERN = "^[a-z][a-z0-9_]{3,19}$"
+        private val LOGIN_ID_REGEX = Regex(LOGIN_ID_PATTERN)
     }
 }
