@@ -40,6 +40,10 @@ class StudentPasswordService(
         inTransaction { profileOf(userId).markPasswordChanged() }
     }
 
+    /** 가입 정보가 없는 사용자는 바꿀 것이 없다. */
+    fun isChangeRequired(userId: UUID): Boolean =
+        studentProfileRepository.existsByUserIdAndMustChangePasswordTrue(userId)
+
     private fun profileOf(userId: UUID): StudentProfile = studentProfileRepository.findByUserId(userId)
         ?: throw BusinessException(ErrorCode.STUDENT_PROFILE_REQUIRED)
 

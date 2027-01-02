@@ -44,6 +44,7 @@ class StudentProfileController(
         operationId = "findMyStudentProfile",
         summary = "내 가입 정보",
     )
+    @AllowedBeforePasswordChange
     @GetMapping("/me")
     fun findMine(): StudentProfileResponse.Mine =
         StudentProfileResponse.Mine.of(studentProfileService.find(getUserId()))
@@ -64,6 +65,7 @@ class StudentProfileController(
         description = "다음 로그인부터 새 아이디를 씁니다. 비밀번호와 고유 코드, 합류한 반은 그대로입니다. " +
             "이미 쓰는 아이디면 SP005입니다.",
     )
+    @AllowedBeforePasswordChange
     @PatchMapping("/me/login-id")
     fun changeLoginId(@Valid @RequestBody request: StudentLoginIdRequest.Change): StudentProfileResponse.Result =
         StudentProfileResponse.Result.of(studentLoginIdService.change(request.toCommand(getUserId())))
@@ -73,6 +75,7 @@ class StudentProfileController(
         summary = "내 비밀번호 변경",
         description = "교사가 초기화한 임시 비밀번호 상태를 풉니다.",
     )
+    @AllowedBeforePasswordChange
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     fun changePassword(@Valid @RequestBody request: StudentPasswordRequest.Change) =

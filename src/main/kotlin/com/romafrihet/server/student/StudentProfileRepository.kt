@@ -18,6 +18,8 @@ interface StudentProfileRepository :
 
     fun existsByLoginId(loginId: String): Boolean
 
+    fun existsByUserIdAndMustChangePasswordTrue(userId: UUID): Boolean
+
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("delete from StudentProfile p where p.userId = :userId")
     fun deleteByUserId(userId: UUID)

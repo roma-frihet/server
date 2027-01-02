@@ -84,6 +84,7 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
         "SP006",
         "초등학생과 중학교 1·2학년은 선생님이 만들어 준 계정을 써야 합니다.",
     ),
+    STUDENT_PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "SP007", "비밀번호를 먼저 바꿔 주세요."),
 
     // Student account
     STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE(HttpStatus.CONFLICT, "SA001", "아이디를 만들지 못했습니다. 다시 시도해 주세요."),
