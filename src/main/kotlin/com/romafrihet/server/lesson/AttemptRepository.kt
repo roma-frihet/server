@@ -18,11 +18,7 @@ interface AttemptRepository :
 
     fun findAllByClassroomCourseId(courseId: Long): List<Attempt>
 
-    fun findByClassroomIdAndUserId(classroomId: Long, userId: UUID): List<Attempt>
-
     fun existsByClassroomCourseIdAndLessonNumber(courseId: Long, lessonNumber: Int): Boolean
-
-    fun deleteAllByClassroomIdAndUserId(classroomId: Long, userId: UUID)
 
     /** 반이나 차시를 통째로 지울 때 쓴다. 응답과 재채점을 먼저 지운 뒤에 불러야 한다. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

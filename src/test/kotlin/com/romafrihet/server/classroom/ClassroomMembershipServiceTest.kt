@@ -51,8 +51,14 @@ class ClassroomMembershipServiceTest {
 
     @BeforeEach
     fun setUp() {
-        every { profileRepository.findByUserId(studentId) } returns
-            StudentProfile.create(school, StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null), "hong_gd")
+        every { profileRepository.queryForShare(studentId) } returns
+            StudentProfile.create(
+                school,
+                StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null),
+                "hong_gd",
+                "AB23CD",
+                LocalDateTime.now(),
+            )
     }
 
     @Test
@@ -103,7 +109,7 @@ class ClassroomMembershipServiceTest {
     fun `학생을 내보내면 기록을 지우라는 이벤트가 나간다`() {
         val membership = membership()
         every { classroomRepository.findByIdAndCourseUserId(CLASSROOM_ID, teacherId) } returns membership.classroom
-        every { membershipRepository.findByIdAndClassroomId(MEMBERSHIP_ID, CLASSROOM_ID) } returns membership
+        every { membershipRepository.queryForUpdate(MEMBERSHIP_ID, CLASSROOM_ID) } returns membership
         justRun { membershipRepository.delete(membership) }
         justRun { eventPublisher.publishEvent(any<ClassroomMembershipRemovedEvent>()) }
 
@@ -115,7 +121,7 @@ class ClassroomMembershipServiceTest {
 
     @Test
     fun `가입 정보가 없으면 연결할 수 없다`() {
-        every { profileRepository.findByUserId(studentId) } returns null
+        every { profileRepository.queryForShare(studentId) } returns null
 
         assertErrorCode(ErrorCode.STUDENT_PROFILE_REQUIRED) { service.join(command) }
     }

@@ -6,9 +6,11 @@ import com.querydsl.jpa.impl.JPAQueryFactory
 import com.romafrihet.server.school.QSchool
 import com.romafrihet.server.student.dto.StudentProfileQueryDto
 import com.romafrihet.server.student.projection.StudentProfileSummaryProjection
+import jakarta.persistence.LockModeType
 import org.springframework.data.domain.Page
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.Pageable
+import java.util.UUID
 
 class StudentProfileRepositoryExtensionImpl(private val queryFactory: JPAQueryFactory) :
     StudentProfileRepositoryExtension {
@@ -51,6 +53,17 @@ class StudentProfileRepositoryExtensionImpl(private val queryFactory: JPAQueryFa
         val total = queryFactory.select(profile.count()).from(profile).where(*conditions).fetchOne() ?: 0L
         return PageImpl(content, pageable, total)
     }
+
+    override fun queryForShare(userId: UUID): StudentProfile? = queryWithLock(userId, LockModeType.PESSIMISTIC_READ)
+
+    override fun queryForUpdate(userId: UUID): StudentProfile? = queryWithLock(userId, LockModeType.PESSIMISTIC_WRITE)
+
+    /** 학교를 함께 읽으면 학교 행까지 잠기므로 가입 정보만 읽는다. */
+    private fun queryWithLock(userId: UUID, lockMode: LockModeType): StudentProfile? = queryFactory
+        .selectFrom(profile)
+        .where(profile.userId.eq(userId))
+        .setLockMode(lockMode)
+        .fetchOne()
 
     private fun conditionsOf(query: StudentProfileQueryDto): Array<Predicate> = listOfNotNull(
         query.schoolId?.let(profile.school.id::eq),

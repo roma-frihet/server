@@ -9,6 +9,8 @@ import com.romafrihet.server.lesson.LessonOpeningRepository
 import com.romafrihet.server.lesson.LessonScheduleApplier
 import com.romafrihet.server.lesson.QuestionRepository
 import com.romafrihet.server.lesson.projection.AttemptScoreProjection
+import com.romafrihet.server.student.StudentProfileRepository
+import com.romafrihet.server.student.projection.StudentAccountProjection
 import org.springframework.stereotype.Component
 import java.util.UUID
 
@@ -18,6 +20,7 @@ data class ClassroomRecords(
     val openings: Map<Long, List<LessonOpening>>,
     val scores: Map<Long, Map<UUID, Map<Int, AttemptScoreProjection>>>,
     val questionCounts: Map<Int, Int>,
+    val studentAccounts: Map<UUID, StudentAccountProjection>,
 )
 
 @Component
@@ -28,6 +31,7 @@ class ClassroomRecordsReader(
     private val attemptFinalizer: AttemptFinalizer,
     private val questionRepository: QuestionRepository,
     private val lessonScheduleApplier: LessonScheduleApplier,
+    private val studentProfileRepository: StudentProfileRepository,
 ) {
     /** 격자까지 읽을 필요 없이 확정만 할 때 쓴다. 쓰기이므로 호출 측 트랜잭션은 readOnly가 아니어야 한다. */
     fun finalizeExpired(courseId: Long) {
@@ -42,11 +46,9 @@ class ClassroomRecordsReader(
         val questionCounts = questionCounts(courseId)
         // 학생이 돌아오지 않아도 점수가 맞도록, 세기 전에 시간이 지난 응답부터 확정한다.
         attemptFinalizer.finalizeExpired(attemptRepository.findAllByClassroomIdIn(classroomIds), questionCounts)
+        val memberships = classroomMembershipRepository.findAllByClassroomIdIn(classroomIds)
         return ClassroomRecords(
-            students =
-            classroomMembershipRepository
-                .findAllByClassroomIdIn(classroomIds)
-                .groupBy { requireNotNull(it.classroom.id) },
+            students = memberships.groupBy { requireNotNull(it.classroom.id) },
             openings =
             lessonOpeningRepository
                 .findAllByClassroomIdIn(classroomIds)
@@ -59,6 +61,10 @@ class ClassroomRecordsReader(
                     rows.groupBy { it.userId }.mapValues { (_, byUser) -> byUser.associateBy { it.lessonNumber } }
                 },
             questionCounts = questionCounts,
+            studentAccounts =
+            studentProfileRepository
+                .findAccountsByUserIdIn(memberships.map { it.userId }.toSet())
+                .associateBy { it.userId },
         )
     }
 

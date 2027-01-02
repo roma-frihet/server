@@ -33,7 +33,7 @@ class SchoolAdminFlowTest : TeacherFlowFixture() {
         val used = save("${tag}중학교", SchoolKind.MIDDLE)
         save("${tag}초등학교", SchoolKind.ELEMENTARY)
         teacherService.saveProfile(TeacherCommand.SaveProfile(teacherId, used, "선생"))
-        studentProfileService.create(studentCommand(UUID.randomUUID(), used, 1, 1, 1, "학생"))
+        studentProfileService.create(studentCommand(UUID.randomUUID(), used, 3, 1, 1, "학생"))
 
         val schools = find(keyword = tag)
 

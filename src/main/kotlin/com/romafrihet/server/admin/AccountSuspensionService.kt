@@ -7,6 +7,7 @@ import com.romafrihet.server.security.SupabaseAuthClient
 import org.springframework.stereotype.Service
 import org.springframework.transaction.PlatformTransactionManager
 import org.springframework.transaction.support.TransactionTemplate
+import java.util.UUID
 
 /**
  * 계정을 정지하면 Supabase가 로그인과 토큰 갱신을 막는다. 이미 받은 access 토큰은 만료(1시간)까지 남는다.
@@ -36,4 +37,8 @@ class AccountSuspensionService(
             accountSuspensionRepository.findByUserId(command.userId)?.let(accountSuspensionRepository::delete)
         }
     }
+
+    /** 계정이 지워졌을 때 기록만 지운다. 정지를 푸는 것이 아니라 Supabase는 부르지 않는다. */
+    fun deleteRecord(userId: UUID) =
+        transactionTemplate.executeWithoutResult { accountSuspensionRepository.deleteByUserId(userId) }
 }

@@ -56,7 +56,8 @@ class ReportService(
         val classroom = classroomRepository.getOwned(command.classroomId, command.userId)
         val records =
             classroomRecordsReader.read(requireNotNull(classroom.course.id), listOf(command.classroomId))
-        val progress = classroomProgressCalculator.calculate(command.classroomId, classroom.classNo, records)
+        val progress =
+            classroomProgressCalculator.calculate(command.classroomId, classroom.classNo, records, command.userId)
         return progress.copy(students = progress.students.filter { command.keyword in it.studentName })
     }
 
@@ -160,7 +161,7 @@ class ReportService(
                 .associate { (requireNotNull(it.course.id) to it.lessonNumber) to it.title }
         return byCourse.flatMap { (courseId, courseClassrooms) ->
             val records = classroomRecordsReader.read(courseId, courseClassrooms.map { requireNotNull(it.id) })
-            courseClassrooms.map { toSummary(it, records, titles) }
+            courseClassrooms.map { toSummary(it, records, titles, command.userId) }
         }
     }
 
@@ -168,10 +169,11 @@ class ReportService(
         classroom: Classroom,
         records: ClassroomRecords,
         titles: Map<Pair<Long, Int>, String>,
+        teacherId: UUID,
     ): ClassroomSummaryDto {
         val classroomId = requireNotNull(classroom.id)
         val courseId = requireNotNull(classroom.course.id)
-        val progress = classroomProgressCalculator.calculate(classroomId, classroom.classNo, records)
+        val progress = classroomProgressCalculator.calculate(classroomId, classroom.classNo, records, teacherId)
         val openings = records.openings[classroomId].orEmpty()
         val scores = records.scores[classroomId].orEmpty()
         val open = openings.firstOrNull { it.isOpen }
@@ -217,7 +219,9 @@ class ReportService(
         val lessons = lessonRepository.findAllByCourseIdOrderByLessonNumberAsc(command.courseId)
         val records = classroomRecordsReader.read(command.courseId, classrooms.map { requireNotNull(it.id) })
         val progress =
-            classrooms.map { classroomProgressCalculator.calculate(requireNotNull(it.id), it.classNo, records) }
+            classrooms.map {
+                classroomProgressCalculator.calculate(requireNotNull(it.id), it.classNo, records, command.userId)
+            }
         val live = toLiveLessons(classrooms, lessons, records)
         return DashboardDto(
             classroomCount = classrooms.size,

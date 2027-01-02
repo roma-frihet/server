@@ -1,11 +1,13 @@
 package com.romafrihet.server.student.rqrs
 
+import com.romafrihet.server.student.StudentName
 import com.romafrihet.server.student.command.StudentProfileCommand
 import io.swagger.v3.oas.annotations.media.Schema
+import jakarta.validation.constraints.AssertTrue
 import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
-import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.util.UUID
 
@@ -31,9 +33,15 @@ class StudentProfileRequest private constructor() {
         @field:Min(1)
         @field:Max(MAX_SEAT_NUMBER)
         val seatNumber: Int?,
-        @field:NotBlank
+        @field:Schema(description = "이름 또는 별칭. 실명이 아니어도 됩니다.")
+        @field:NotNull
+        @field:Pattern(regexp = StudentName.PATTERN, message = StudentName.MESSAGE)
         @field:Size(max = 50)
         val name: String?,
+        @field:Schema(description = "만 14세 이상이라는 확인. true여야 합니다.")
+        @field:NotNull
+        @field:AssertTrue
+        val ageConfirmed: Boolean?,
     ) {
         fun toCommand(userId: UUID, loginEmail: String?) = StudentProfileCommand.Create(
             userId = userId,
@@ -42,7 +50,7 @@ class StudentProfileRequest private constructor() {
             grade = requireNotNull(grade),
             classNumber = requireNotNull(classNumber),
             seatNumber = requireNotNull(seatNumber),
-            name = requireNotNull(name).trim(),
+            name = StudentName.normalize(requireNotNull(name)),
         )
     }
 

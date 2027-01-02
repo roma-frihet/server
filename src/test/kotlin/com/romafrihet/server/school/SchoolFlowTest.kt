@@ -140,7 +140,7 @@ class SchoolFlowTest : TeacherFlowFixture() {
             studentProfileService.create(studentCommand(UUID.randomUUID(), schoolId, 4, 1, 1, "학생"))
         }
         val command = studentCommand(UUID.randomUUID(), elementaryId, 6, 1, 1, "초등학생")
-        assertThat(studentProfileService.create(command).grade).isEqualTo(6)
+        assertErrorCode(ErrorCode.STUDENT_SELF_SIGNUP_NOT_ALLOWED) { studentProfileService.create(command) }
     }
 
     private val dawonNeis =

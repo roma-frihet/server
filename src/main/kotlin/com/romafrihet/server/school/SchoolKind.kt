@@ -5,6 +5,7 @@ import com.romafrihet.server.subject.SchoolLevel
 /** 초등학교는 6학년, 중·고등학교는 3학년까지다. */
 private const val ELEMENTARY_GRADES = 6
 private const val SECONDARY_GRADES = 3
+private const val MIDDLE_SELF_SIGNUP_GRADE = 3
 
 /** NEIS 학교종류명(SCHUL_KND_SC_NM)을 줄인 값이다. */
 /** maxGrade는 받을 수 있는 가장 높은 학년이다. 특수·각종학교는 초등 과정까지 있을 수 있어 6으로 둔다. */
@@ -19,6 +20,13 @@ enum class SchoolKind(val schoolLevel: SchoolLevel?, val maxGrade: Int) {
     /** 각종학교, 외국인학교 등 교육과정을 따로 운영하는 학교다. */
     OTHER(null, ELEMENTARY_GRADES),
     ;
+
+    /** 만 14세 미만은 보호자 동의 없이 가입할 수 없다. 중2는 생일 전이면 만 13세라 중3부터 받는다. */
+    fun isSelfSignupAllowed(grade: Int): Boolean = when (this) {
+        ELEMENTARY -> false
+        MIDDLE -> grade >= MIDDLE_SELF_SIGNUP_GRADE
+        HIGH, SPECIAL, OTHER -> true
+    }
 
     companion object {
         /** 방송통신중·고, 고등기술학교도 그 학교급 과목을 쓴다. 모르는 이름은 OTHER로 둔다. */

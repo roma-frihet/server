@@ -12,13 +12,21 @@ import java.util.UUID
 /** 최근 차시는 이 반에 연 차시 중 번호가 가장 큰 차시다. */
 @Component
 class ClassroomProgressCalculator {
-    fun calculate(classroomId: Long, classNo: Int, records: ClassroomRecords): ClassroomProgressDto {
+    /** teacherId는 요청한 교사다. 그 교사가 만든 계정의 아이디만 담는다. */
+    fun calculate(classroomId: Long, classNo: Int, records: ClassroomRecords, teacherId: UUID): ClassroomProgressDto {
         val students = records.students[classroomId].orEmpty().sortedBy { it.studentNumber }
         val openedLessons = records.openings[classroomId].orEmpty().map(LessonOpening::lessonNumber).sorted()
         val scores = records.scores[classroomId].orEmpty()
         val latest = openedLessons.lastOrNull()
         val progress =
-            students.map { toStudentProgress(it, openedLessons, scores, records.questionCounts) }
+            students.map { student ->
+                val account = records.studentAccounts[student.userId]
+                toStudentProgress(student, openedLessons, scores, records.questionCounts).copy(
+                    studentCode = account?.studentCode,
+                    loginId = account?.takeIf { it.createdByUserId == teacherId }?.loginId,
+                    isTeacherConfirmed = account?.createdByUserId != null,
+                )
+            }
         return ClassroomProgressDto(
             classroomId = classroomId,
             classNo = classNo,
@@ -73,6 +81,9 @@ class ClassroomProgressCalculator {
             totalCorrectCount = answeredLessons.sumOf { mine.getValue(it).correctCount.toInt() },
             totalQuestionCount = answeredLessons.sumOf { questionCounts[it] ?: 0 },
             status = statusOf(openedLessons, latest, previous, questionCounts),
+            studentCode = null,
+            loginId = null,
+            isTeacherConfirmed = false,
         )
     }
 

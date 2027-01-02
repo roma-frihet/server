@@ -37,7 +37,7 @@ class StudentLoginIdMigrationTest {
     @Test
     fun `login_id가 같으면 막힌다`() {
         val schema = freshSchema()
-        flyway(schema).load().migrate()
+        flyway(schema).target("1.0.16").load().migrate()
 
         connect(schema).use { conn ->
             val schoolId = firstId(conn, "schools")
@@ -52,9 +52,9 @@ class StudentLoginIdMigrationTest {
     }
 
     @Test
-    fun `최신 스키마는 login_id를 비울 수 없고 같은 학교 학년 반 번호를 여러 학생이 쓸 수 있다`() {
+    fun `1_0_16 스키마는 login_id를 비울 수 없고 같은 학교 학년 반 번호를 여러 학생이 쓸 수 있다`() {
         val schema = freshSchema()
-        flyway(schema).load().migrate()
+        flyway(schema).target("1.0.16").load().migrate()
 
         connect(schema).use { conn ->
             val schoolId = firstId(conn, "schools")

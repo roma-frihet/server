@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus
  * | CO | 수업 |
  * | SC | 학교 |
  * | LS | 차시/문제 |
+ * | SA | 교사의 학생 계정 |
  * | SP | 학생 가입 정보 (SP002는 학번이 겹쳐도 가입할 수 있게 되어 더 이상 발생하지 않음) |
  * | ST | 파일 저장소 |
  * | TA | 교사 가입 신청 |
@@ -78,6 +79,30 @@ enum class ErrorCode(val httpStatus: HttpStatus, val code: String, val message: 
     STUDENT_PROFILE_REQUIRED(HttpStatus.CONFLICT, "SP003", "학생 가입 정보를 먼저 저장해 주세요."),
     STUDENT_LOGIN_EMAIL_MISMATCH(HttpStatus.BAD_REQUEST, "SP004", "학생 아이디 계정으로 가입해야 합니다."),
     STUDENT_LOGIN_ID_DUPLICATED(HttpStatus.CONFLICT, "SP005", "이미 사용 중인 아이디입니다."),
+    STUDENT_SELF_SIGNUP_NOT_ALLOWED(
+        HttpStatus.FORBIDDEN,
+        "SP006",
+        "초등학생과 중학교 1·2학년은 선생님이 만들어 준 계정을 써야 합니다.",
+    ),
+    STUDENT_PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "SP007", "비밀번호를 먼저 바꿔 주세요."),
+
+    // Student account
+    STUDENT_ACCOUNT_LOGIN_ID_UNAVAILABLE(HttpStatus.CONFLICT, "SA001", "아이디를 만들지 못했습니다. 다시 시도해 주세요."),
+    STUDENT_ACCOUNT_CONSENT_FORM_OUTDATED(
+        HttpStatus.BAD_REQUEST,
+        "SA002",
+        "동의서가 새로 바뀌었습니다. 화면을 새로 고쳐 새 동의서로 동의를 받아 주세요.",
+    ),
+    STUDENT_ACCOUNT_NOT_CREATED_BY_TEACHER(
+        HttpStatus.CONFLICT,
+        "SA003",
+        "직접 만든 학생 계정만 삭제할 수 있습니다. 반에서 빼려면 내보내기를 써 주세요.",
+    ),
+    STUDENT_ACCOUNT_IN_OTHER_CLASSROOM(
+        HttpStatus.CONFLICT,
+        "SA004",
+        "다른 선생님의 반에도 있는 학생이라 계정을 삭제할 수 없습니다.",
+    ),
 
     // School
     SCHOOL_PROVIDER_UNAVAILABLE(HttpStatus.BAD_GATEWAY, "SC001", "학교 정보를 불러오지 못했습니다. 잠시 뒤 다시 시도해 주세요."),

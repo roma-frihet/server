@@ -151,7 +151,7 @@ com.romafrihet.server
 - 사용자는 `user_id uuid` 값으로만 참조합니다. `auth.users`에 FK나 트리거를 만들지 않습니다.
 - 새 테이블은 같은 마이그레이션에서 RLS를 켭니다. `FORCE ROW LEVEL SECURITY`는 쓰지 않고, 정책 추가는 개발자에게 확인받습니다.
 - 서버는 RLS를 우회하므로 사용자별 소유권 검사는 Service에서 합니다.
-- 회원가입, 로그인, 토큰 발급을 서버에 구현하지 않습니다.
+- 로그인과 토큰 발급은 서버에 구현하지 않습니다. 회원가입은 교사가 자기 반 학생 계정을 만드는 경우만 서버가 Supabase 관리자 API로 처리합니다.
 - 권한은 `app_metadata`나 서버 DB 값으로 판단합니다. `user_metadata`는 사용자가 수정할 수 있어 쓰지 않습니다.
 - `service_role` 키, DB 비밀번호, JWT secret은 `.env`로만 관리합니다.
 - Flyway는 Transaction pooler(6543)로 실행하지 않습니다.

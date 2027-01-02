@@ -39,7 +39,7 @@ class StudentPasswordResetFlowTest : TeacherFlowFixture() {
 
     @BeforeEach
     fun saveStudentProfile() {
-        profileService.create(studentCommand(studentId, schoolId, 2, 1, seatNumbers.incrementAndGet(), "홍길동"))
+        profileService.create(studentCommand(studentId, schoolId, 3, 1, seatNumbers.incrementAndGet(), "홍길동"))
     }
 
     @Test

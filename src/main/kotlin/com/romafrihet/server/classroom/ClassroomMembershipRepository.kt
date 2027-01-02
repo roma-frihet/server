@@ -7,7 +7,9 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import java.util.UUID
 
-interface ClassroomMembershipRepository : JpaRepository<ClassroomMembership, Long> {
+interface ClassroomMembershipRepository :
+    JpaRepository<ClassroomMembership, Long>,
+    ClassroomMembershipRepositoryExtension {
     fun findByIdAndClassroomId(id: Long, classroomId: Long): ClassroomMembership?
 
     fun findAllByClassroomIdOrderByIdAsc(classroomId: Long): List<ClassroomMembership>
@@ -23,6 +25,14 @@ interface ClassroomMembershipRepository : JpaRepository<ClassroomMembership, Lon
     fun existsByClassroomId(classroomId: Long): Boolean
 
     fun findAllByClassroomIdIn(classroomIds: Collection<Long>): List<ClassroomMembership>
+
+    /** 그 교사의 반이 아닌 반에도 속해 있는지 본다. */
+    fun existsByUserIdAndClassroomCourseUserIdNot(userId: UUID, teacherUserId: UUID): Boolean
+
+    /** 학생 계정을 지울 때 모든 반의 연결을 한 번에 끊는다. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("delete from ClassroomMembership m where m.userId = :userId")
+    fun deleteAllByUserId(userId: UUID)
 
     /** 반을 지우면 연결도 끊는다. 학생 계정과 가입 정보는 남는다. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)

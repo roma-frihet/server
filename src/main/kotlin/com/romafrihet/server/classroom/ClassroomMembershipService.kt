@@ -24,11 +24,14 @@ class ClassroomMembershipService(
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) {
-    /** 교사 승인은 없다. 유효한 코드를 넣으면 바로 연결된다. */
+    /**
+     * 교사 승인은 없다. 유효한 코드를 넣으면 바로 연결된다.
+     * 계정 삭제와 겹치면 가입 정보 없는 멤버십이 남으므로 가입 정보를 먼저 잠근다.
+     */
     @Transactional
     fun join(command: ClassroomMembershipCommand.Join): ClassroomMembershipDto {
         val profile =
-            studentProfileRepository.findByUserId(command.userId)
+            studentProfileRepository.queryForShare(command.userId)
                 ?: throw BusinessException(ErrorCode.STUDENT_PROFILE_REQUIRED)
         val classroom =
             classroomRepository.findByJoinCode(command.joinCode)
@@ -66,12 +69,15 @@ class ClassroomMembershipService(
         return memberships.map { toDto(it, openLessonNumbers[it.classroom.id]) }
     }
 
-    /** 코드를 잘못 넣어 엉뚱한 반에 들어온 학생을 되돌린다. 그 반에서 푼 기록도 함께 지운다. */
+    /**
+     * 코드를 잘못 넣어 엉뚱한 반에 들어온 학생을 되돌린다. 그 반에서 푼 기록도 함께 지운다.
+     * 계정 삭제, 문제 풀기와 같은 순서로 멤버십을 응시보다 먼저 잠근다. 순서가 다르면 서로 기다린다.
+     */
     @Transactional
     fun removeStudent(command: ClassroomMembershipCommand.RemoveStudent) {
         classroomRepository.getOwned(command.classroomId, command.userId)
         val membership =
-            classroomMembershipRepository.findByIdAndClassroomId(command.membershipId, command.classroomId)
+            classroomMembershipRepository.queryForUpdate(command.membershipId, command.classroomId)
                 ?: throw BusinessException(ErrorCode.NOT_FOUND)
         classroomMembershipRepository.delete(membership)
         eventPublisher.publishEvent(

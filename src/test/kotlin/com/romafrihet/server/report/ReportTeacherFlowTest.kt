@@ -5,13 +5,21 @@ import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.course.SchoolYear
 import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.report.command.ReportCommand
+import com.romafrihet.server.report.rqrs.ReportResponse
+import com.romafrihet.server.student.StudentCodeGenerator
+import com.romafrihet.server.student.StudentProfile
+import com.romafrihet.server.student.StudentProfileRepository
+import com.romafrihet.server.student.StudentProfileService
+import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.teacher.TeacherService
 import com.romafrihet.server.teacher.command.TeacherCommand
 import com.romafrihet.server.teacher.rqrs.TeacherResponse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
+import java.time.LocalDateTime
 import java.util.UUID
 
 class ReportTeacherFlowTest : TeacherFlowFixture() {
@@ -23,6 +31,35 @@ class ReportTeacherFlowTest : TeacherFlowFixture() {
 
     @Autowired
     private lateinit var teacherService: TeacherService
+
+    @Autowired
+    private lateinit var studentProfileService: StudentProfileService
+
+    @Autowired
+    private lateinit var studentProfileRepository: StudentProfileRepository
+
+    @Autowired
+    private lateinit var studentCodeGenerator: StudentCodeGenerator
+
+    @Autowired
+    private lateinit var jsonMapper: JsonMapper
+
+    private fun createdByTeacher(creatorId: UUID, userId: UUID): StudentProfile {
+        val command = StudentProfileCommand.CreateByTeacher(
+            userId = userId,
+            grade = 2,
+            classNumber = 1,
+            seatNumber = 1,
+            name = "홍길동",
+            loginId = "stu" + UUID.randomUUID().toString().replace("-", "").take(12),
+            studentCode = studentCodeGenerator.allocate(1).single(),
+            createdByUserId = creatorId,
+            consentConfirmedAt = LocalDateTime.now(),
+            consentFormVersion = "1.0",
+        )
+        val school = schoolRepository.findById(schoolId).orElseThrow()
+        return studentProfileRepository.save(StudentProfile.createByTeacher(school, command))
+    }
 
     private fun change(classroomId: Long, lessonNumber: Int) =
         LessonOpeningCommand.Change(teacherId, classroomId, lessonNumber)
@@ -52,6 +89,36 @@ class ReportTeacherFlowTest : TeacherFlowFixture() {
         assertThat(students.students.single().recentScores.map { it.correctCount }).containsExactly(1, 0, null)
         assertThat(reportService.findStudents(ReportCommand.Students(teacherId, classroomId, "없는이름")).students)
             .isEmpty()
+    }
+
+    /** 아이디는 로그인 정보의 절반이라 직접 만든 교사에게만 다시 보여 준다. */
+    @Test
+    fun `아이디는 직접 만든 학생만 보이고 고유 코드는 모두 보인다`() {
+        val classroomId = createClassroom()
+        val mineId = UUID.randomUUID()
+        val othersId = UUID.randomUUID()
+        val selfId = UUID.randomUUID()
+        val noProfileId = UUID.randomUUID()
+        val mine = createdByTeacher(teacherId, mineId)
+        val others = createdByTeacher(UUID.randomUUID(), othersId)
+        val self = studentProfileService.create(studentCommand(selfId, schoolId, 3, 1, 3, "스스로"))
+        listOf(mineId, othersId, selfId, noProfileId).forEachIndexed { index, userId ->
+            request(classroomId, userId, "학생$index", "2010${index + 1}")
+        }
+
+        val response = ReportResponse.Classroom.of(
+            reportService.findStudents(ReportCommand.Students(teacherId, classroomId, "")),
+        )
+
+        assertThat(response.students.map { it.isTeacherConfirmed }).containsExactly(true, true, false, false)
+        assertThat(response.students.map { it.loginId }).containsExactly(mine.loginId, null, null, null)
+        assertThat(response.students.map { it.studentCode })
+            .containsExactly(mine.studentCode, others.studentCode, self.studentCode, null)
+        assertThat(jsonMapper.writeValueAsString(response.students.first()))
+            .contains("\"isTeacherConfirmed\":true")
+            .doesNotContain("\"teacherConfirmed\"")
+        assertThat(requireNotNull(studentProfileService.find(mineId)).isTeacherConfirmed).isTrue()
+        assertThat(requireNotNull(studentProfileService.find(selfId)).isTeacherConfirmed).isFalse()
     }
 
     @Test

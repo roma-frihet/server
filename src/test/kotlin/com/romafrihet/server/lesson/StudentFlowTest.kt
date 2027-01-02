@@ -9,6 +9,9 @@ import com.romafrihet.server.lesson.command.LessonOpeningCommand
 import com.romafrihet.server.lesson.command.QuestionCommand
 import com.romafrihet.server.report.StudentReportService
 import com.romafrihet.server.report.command.ReportCommand
+import com.romafrihet.server.school.NeisSchool
+import com.romafrihet.server.school.School
+import com.romafrihet.server.school.SchoolKind
 import com.romafrihet.server.student.StudentProfileRepository
 import com.romafrihet.server.student.StudentProfileService
 import com.romafrihet.server.student.command.StudentProfileCommand
@@ -18,9 +21,13 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
+import java.time.LocalDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.random.Random
 
 class StudentFlowTest : TeacherFlowFixture() {
     @Autowired
@@ -43,9 +50,9 @@ class StudentFlowTest : TeacherFlowFixture() {
 
     private fun createCommand(userId: UUID, seatNumber: Int, name: String, loginId: String? = null) =
         if (loginId == null) {
-            studentCommand(userId, schoolId, 2, 1, seatNumber, name)
+            studentCommand(userId, schoolId, 3, 1, seatNumber, name)
         } else {
-            studentCommand(userId, schoolId, 2, 1, seatNumber, name, loginId)
+            studentCommand(userId, schoolId, 3, 1, seatNumber, name, loginId)
         }
 
     private fun createShortAnswer(lessonNumber: Int): Long = questionService.create(
@@ -61,6 +68,19 @@ class StudentFlowTest : TeacherFlowFixture() {
             options = listOf(choice("이산화탄소", correct = true), choice("CO2", correct = true)),
         ),
     )
+
+    private fun saveHighSchool(): Long {
+        val neis = NeisSchool(
+            officeCode = "B10",
+            officeName = "서울특별시교육청",
+            schoolCode = Random.nextInt(1_000_000, 9_999_999).toString(),
+            name = "새고등학교",
+            kind = SchoolKind.HIGH,
+            region = "서울특별시",
+            address = null,
+        )
+        return requireNotNull(schoolRepository.save(School.create(neis, LocalDateTime.now())).id)
+    }
 
     private fun enrolledClassroom(classNo: Int = 1): Long {
         saveProfile()
@@ -97,12 +117,54 @@ class StudentFlowTest : TeacherFlowFixture() {
     }
 
     @Test
+    fun `고유 코드는 내 정보에 나오고 학년을 고쳐도 그대로다`() {
+        val saved = studentProfileService.create(
+            studentCommand(studentId, saveHighSchool(), 2, 1, seatNumbers.incrementAndGet(), "홍길동"),
+        )
+
+        assertThat(saved.studentCode).matches("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")
+        assertThat(StudentProfileResponse.Mine.of(studentProfileService.find(studentId)).profile?.studentCode)
+            .isEqualTo(saved.studentCode)
+
+        studentProfileService.update(
+            StudentProfileCommand.Update(studentId, 3, 2, seatNumbers.incrementAndGet()),
+        )
+
+        assertThat(requireNotNull(studentProfileRepository.findByUserId(studentId)).studentCode)
+            .isEqualTo(saved.studentCode)
+        assertThat(StudentProfileResponse.Mine.of(studentProfileService.find(studentId)).profile?.studentCode)
+            .isEqualTo(saved.studentCode)
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [1, 2])
+    fun `중학교 1·2학년이 스스로 가입하면 SP006이고 행이 생기지 않는다`(grade: Int) {
+        val command = studentCommand(studentId, schoolId, grade, 1, seatNumbers.incrementAndGet(), "홍길동")
+
+        assertErrorCode(ErrorCode.STUDENT_SELF_SIGNUP_NOT_ALLOWED) { studentProfileService.create(command) }
+        assertThat(studentProfileRepository.findByUserId(studentId)).isNull()
+    }
+
+    @Test
+    fun `중학교 3학년은 확인 시각을 남기고 가입된다`() {
+        val before = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS)
+
+        saveProfile()
+
+        val profile = requireNotNull(studentProfileRepository.findByUserId(studentId))
+        assertThat(profile.ageConfirmedAt).isBetween(before, LocalDateTime.now().plus(1, ChronoUnit.MICROS))
+        assertThat(profile.createdByUserId).isNull()
+        assertThat(profile.consentConfirmedAt).isNull()
+        assertThat(profile.consentFormVersion).isNull()
+    }
+
+    @Test
     fun `토큰 이메일의 아이디를 소문자로 저장한다`() {
         val email = "Kim_01@${studentLoginEmailPolicy.emailOf("KIM_01").substringAfter("@").uppercase()}"
         val command = StudentProfileCommand.Create(
             studentId,
             schoolId,
-            2,
+            3,
             1,
             seatNumbers.incrementAndGet(),
             "홍길동",
@@ -126,7 +188,7 @@ class StudentFlowTest : TeacherFlowFixture() {
         val command = StudentProfileCommand.Create(
             studentId,
             schoolId,
-            2,
+            3,
             1,
             seatNumbers.incrementAndGet(),
             "홍길동",
