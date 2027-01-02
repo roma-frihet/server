@@ -74,6 +74,21 @@ class StudentAccountDeleteFlowTest : TeacherFlowFixture() {
         verify(exactly = 0) { supabaseAuthClient.deleteUser(other.userId) }
     }
 
+    /** 예전에 내보내기와 응시가 겹쳐 멤버십 없이 남은 기록이다. 반으로 찾으면 놓친다. */
+    @Test
+    fun `멤버십이 없는 반에 남은 응시도 지운다`() {
+        val first = createClassroom(1)
+        val second = createClassroom(2)
+        val (student, other) = createStudents(first, 2)
+        val question = createQuestion(lessonNumber = 1)
+        listOf(student, other).forEach { leaveRecord(second, it.userId, question) }
+
+        deletionService.delete(StudentAccountCommand.Delete(teacherId, first, student.membershipId))
+
+        assertThat(recordCounts(student.userId)).isEqualTo(Records(0, 0, 0, 0, 0, 0))
+        assertThat(recordCounts(other.userId)).isEqualTo(Records(1, 1, 1, 1, 1, 0))
+    }
+
     @Test
     fun `Supabase 삭제는 트랜잭션 밖에서 한다`() {
         val classroomId = createClassroom()

@@ -26,8 +26,11 @@ interface AttemptRepositoryExtension {
     fun existsInUnfinishedLesson(courseId: Long, lessonNumber: Int): Boolean
 
     /**
-     * 한 학생의 응시를 지우려고 잠근다.
+     * 한 학생이 그 반에서 푼 응시를 지우려고 잠근다.
      * 만료 확정(AttemptFinalizer)과 같은 id 순서로 잠가 서로 교착되지 않게 한다.
      */
-    fun queryAllForUpdate(classroomIds: Collection<Long>, userId: UUID): List<Attempt>
+    fun queryAllForUpdate(classroomId: Long, userId: UUID): List<Attempt>
+
+    /** 반과 상관없이 한 학생의 모든 응시를 지우려고 같은 순서로 잠근다. */
+    fun queryAllForUpdate(userId: UUID): List<Attempt>
 }

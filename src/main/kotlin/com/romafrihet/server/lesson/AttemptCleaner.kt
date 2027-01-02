@@ -18,19 +18,21 @@ class AttemptCleaner(
 ) {
     @Transactional
     fun deleteAllInClassroom(command: AttemptCommand.DeleteAllInClassroom) =
-        deleteAllOfStudent(AttemptCommand.DeleteAllOfStudent(command.userId, listOf(command.classroomId)))
+        deleteLocked(attemptRepository.queryAllForUpdate(command.classroomId, command.userId))
+
+    /** 멤버십이 아니라 학생으로 찾는다. 이미 나간 반에 남은 응시도 지워야 한다. */
+    @Transactional
+    fun deleteAllOfStudent(command: AttemptCommand.DeleteAllOfStudent) =
+        deleteLocked(attemptRepository.queryAllForUpdate(command.userId))
 
     /**
-     * 학생이 푸는 중일 수 있어 응시부터 잠근다. 제출과 시작은 응시를 잠근 뒤 응답을 쓰므로,
+     * 학생이 푸는 중일 수 있어 응시부터 잠근 뒤에 부른다. 제출과 시작은 응시를 잠근 뒤 응답을 쓰므로,
      * 응답부터 지우면 교착되거나 그사이 생긴 응답이 외래 키에 걸린다.
      * 그사이 새 응시가 생기는 것은 막지 못하므로, 막아야 하면 부르는 쪽이 멤버십을 먼저 잠근다.
      */
-    @Transactional
-    fun deleteAllOfStudent(command: AttemptCommand.DeleteAllOfStudent) {
-        if (command.classroomIds.isEmpty()) return
-        val attemptIds =
-            attemptRepository.queryAllForUpdate(command.classroomIds, command.userId).map { requireNotNull(it.id) }
-        if (attemptIds.isEmpty()) return
+    private fun deleteLocked(attempts: List<Attempt>) {
+        if (attempts.isEmpty()) return
+        val attemptIds = attempts.map { requireNotNull(it.id) }
         resultOverrideRepository.deleteAllByAttemptIdIn(attemptIds)
         attemptAnswerRepository.deleteAllByAttemptIdIn(attemptIds)
         attemptRepository.deleteAllByIdInBatch(attemptIds)
