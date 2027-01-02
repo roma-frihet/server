@@ -13,6 +13,12 @@ class ClassroomMembershipRepositoryExtensionImpl(private val queryFactory: JPAQu
         .setLockMode(LockModeType.PESSIMISTIC_READ)
         .fetchOne()
 
+    override fun queryForUpdate(id: Long, classroomId: Long): ClassroomMembership? = queryFactory
+        .selectFrom(classroomMembership)
+        .where(classroomMembership.id.eq(id), classroomMembership.classroom.id.eq(classroomId))
+        .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+        .fetchOne()
+
     override fun queryAllForUpdate(userId: UUID): List<ClassroomMembership> = queryFactory
         .selectFrom(classroomMembership)
         .where(classroomMembership.userId.eq(userId))

@@ -109,7 +109,7 @@ class ClassroomMembershipServiceTest {
     fun `학생을 내보내면 기록을 지우라는 이벤트가 나간다`() {
         val membership = membership()
         every { classroomRepository.findByIdAndCourseUserId(CLASSROOM_ID, teacherId) } returns membership.classroom
-        every { membershipRepository.findByIdAndClassroomId(MEMBERSHIP_ID, CLASSROOM_ID) } returns membership
+        every { membershipRepository.queryForUpdate(MEMBERSHIP_ID, CLASSROOM_ID) } returns membership
         justRun { membershipRepository.delete(membership) }
         justRun { eventPublisher.publishEvent(any<ClassroomMembershipRemovedEvent>()) }
 

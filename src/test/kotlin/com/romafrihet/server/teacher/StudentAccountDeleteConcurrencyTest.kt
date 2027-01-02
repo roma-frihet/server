@@ -145,6 +145,38 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
         assertNothingLeft(student)
     }
 
+    /** 계정 삭제는 멤버십을 잠근 뒤 응시를 잠근다. 내보내기가 응시부터 잠그면 서로 기다린다. */
+    @Test
+    fun `계정을 지우는 중에 내보내도 교착 없이 지우고 내보내기는 404다`() {
+        val student = createStudent()
+        startFirst(student)
+
+        val (deleted, removed) = overlap(
+            beforeOverlap = { membershipRepository.queryAllForUpdate(student.userId) },
+            first = { deletionService.delete(student.delete()) },
+            second = { membershipService.removeStudent(student.remove()) },
+        )
+
+        assertThat(deleted.exceptionOrNull()).isNull()
+        assertFailedWith(ErrorCode.NOT_FOUND, removed)
+        assertNothingLeft(student)
+    }
+
+    @Test
+    fun `첫 문제를 시작하는 중에 내보내면 그 응시도 지운다`() {
+        val student = createStudent()
+
+        val (started, removed) = overlap(
+            first = { attemptService.start(student.start(0)) },
+            second = { membershipService.removeStudent(student.remove()) },
+        )
+
+        assertThat(started.exceptionOrNull()).isNull()
+        assertThat(removed.exceptionOrNull()).isNull()
+        assertThat(countOf("classroom_memberships", student)).isZero()
+        assertThat(countOf("attempts", student)).isZero()
+    }
+
     /**
      * first의 트랜잭션을 열어 둔 채 second를 시작하고, second가 락을 기다리거나 끝난 뒤에 first를 커밋한다.
      * beforeOverlap을 주면 그것만 먼저 하고 first는 second가 시작된 뒤에 부른다.
@@ -224,14 +256,17 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
 
     private fun assertNothingLeft(student: Student) {
         listOf("student_profiles", "classroom_memberships", "attempts").forEach { table ->
-            val count = jdbcTemplate.queryForObject(
-                "SELECT count(*) FROM $table WHERE user_id = ?",
-                Int::class.java,
-                student.userId,
-            )
-            assertThat(count).`as`(table).isZero()
+            assertThat(countOf(table, student)).`as`(table).isZero()
         }
     }
+
+    private fun countOf(table: String, student: Student): Int = requireNotNull(
+        jdbcTemplate.queryForObject(
+            "SELECT count(*) FROM $table WHERE user_id = ?",
+            Int::class.java,
+            student.userId,
+        ),
+    )
 
     private inner class Student(val userId: UUID, val membershipId: Long) {
         fun start(questionIndex: Int) = AttemptCommand.Start(userId, classroomId, 1, questionIndex)
@@ -239,6 +274,8 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
         fun answer(optionId: Long) = AttemptCommand.Answer(userId, classroomId, 1, 0, optionId, null)
 
         fun join(joinCode: String) = ClassroomMembershipCommand.Join(userId, joinCode)
+
+        fun remove() = ClassroomMembershipCommand.RemoveStudent(teacherId, classroomId, membershipId)
 
         fun delete() = StudentAccountCommand.Delete(teacherId, classroomId, membershipId)
     }
