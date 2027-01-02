@@ -1,5 +1,6 @@
 package com.romafrihet.server.teacher.rqrs
 
+import com.romafrihet.server.student.StudentName
 import com.romafrihet.server.teacher.command.StudentAccountCommand
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
@@ -8,6 +9,7 @@ import jakarta.validation.constraints.Max
 import jakarta.validation.constraints.Min
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.NotNull
+import jakarta.validation.constraints.Pattern
 import jakarta.validation.constraints.Size
 import java.util.UUID
 
@@ -52,7 +54,8 @@ class StudentAccountRequest private constructor() {
         @field:Max(MAX_SEAT_NUMBER)
         val seatNumber: Int?,
         @field:Schema(description = "이름 또는 별칭. 실명이 아니어도 됩니다.")
-        @field:NotBlank
+        @field:NotNull
+        @field:Pattern(regexp = StudentName.PATTERN, message = StudentName.MESSAGE)
         @field:Size(max = 50)
         val name: String?,
         @field:Schema(description = "이 학생의 동의서를 확인했으면 true. 한 명이라도 true가 아니면 아무도 만들지 않는다")
@@ -64,7 +67,7 @@ class StudentAccountRequest private constructor() {
             grade = requireNotNull(grade),
             classNumber = requireNotNull(classNumber),
             seatNumber = requireNotNull(seatNumber),
-            name = requireNotNull(name).trim(),
+            name = StudentName.normalize(requireNotNull(name)),
         )
     }
 }

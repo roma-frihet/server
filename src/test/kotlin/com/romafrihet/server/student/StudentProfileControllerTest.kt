@@ -4,8 +4,10 @@ import com.ninjasquad.springmockk.MockkBean
 import com.romafrihet.server.security.SecurityConfig
 import com.romafrihet.server.security.SecurityErrorHandlers
 import com.romafrihet.server.security.SupabaseJwtAuthenticationConverter
+import com.romafrihet.server.student.command.StudentProfileCommand
 import com.romafrihet.server.student.dto.StudentProfileDto
 import io.mockk.every
+import io.mockk.slot
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -94,10 +96,10 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
         verify(exactly = 0) { studentProfileService.update(any()) }
     }
 
-    private fun post(ageConfirmed: String) = mvc.post().uri("/api/v1/student-profiles")
+    private fun post(ageConfirmed: String, name: String = "홍길동") = mvc.post().uri("/api/v1/student-profiles")
         .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
         .contentType(MediaType.APPLICATION_JSON)
-        .content("""{"schoolId":1,"grade":3,"classNumber":2,"seatNumber":5,"name":"홍길동"$ageConfirmed}""")
+        .content("""{"schoolId":1,"grade":3,"classNumber":2,"seatNumber":5,"name":"$name"$ageConfirmed}""")
 
     @Test
     fun `만 14세 이상이라고 확인하면 201이다`() {
@@ -113,6 +115,29 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
         every { jwtDecoder.decode(TOKEN) } returns studentJwt()
 
         assertThat(post(ageConfirmed)).hasStatus(400)
+
+        verify(exactly = 0) { studentProfileService.create(any()) }
+    }
+
+    @Test
+    fun `이름 앞뒤의 공백은 종류와 상관없이 지운다`() {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+        val command = slot<StudentProfileCommand.Create>()
+        every { studentProfileService.create(capture(command)) } returns dto()
+
+        assertThat(post(""","ageConfirmed":true""", name = " \\u00a0홍 길동\\u2007 ")).hasStatus(201)
+
+        assertThat(command.captured.name).isEqualTo("홍 길동")
+    }
+
+    /** JSON 이스케이프로 보낸다. NBSP와 U+2007은 자바의 공백 판정에서 빠지지만 이름을 다듬을 때는 지워진다. */
+    @ParameterizedTest
+    @ValueSource(strings = ["", "  ", "\\u00a0", "\\u2007", "\\u3000", "홍길동\\u0000", "홍\\t길동", "홍\\u0085길동"])
+    fun `이름이 공백뿐이거나 제어 문자가 있으면 400이고 Service를 부르지 않는다`(name: String) {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+
+        assertThat(post(""","ageConfirmed":true""", name = name)).hasStatus(400)
+            .bodyJson().extractingPath("$.code").isEqualTo("C001")
 
         verify(exactly = 0) { studentProfileService.create(any()) }
     }

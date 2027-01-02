@@ -47,7 +47,7 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
         val command = slot<StudentAccountCommand.Create>()
         every { studentAccountService.create(capture(command)) } returns creation()
 
-        val result = post(body(student(name = "  홍길동 "), student(grade = "4"))).exchange()
+        val result = post(body(student(name = " \\u00a0홍 길동\\u2007 "), student(grade = "4"))).exchange()
 
         assertThat(result).hasStatus(200)
         assertThat(result).bodyJson().isStrictlyEqualTo(
@@ -66,7 +66,7 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
                 classroomId = 3L,
                 consentFormVersion = "1.0",
                 students = listOf(
-                    StudentAccountCommand.Student(2, 1, 7, "홍길동"),
+                    StudentAccountCommand.Student(2, 1, 7, "홍 길동"),
                     StudentAccountCommand.Student(4, 1, 7, "홍길동"),
                 ),
             ),
@@ -170,6 +170,13 @@ class StudentAccountTeacherControllerTest(@Autowired private val mvc: MockMvcTes
             arrayOf("번호 100", body(student(seatNumber = "100"))),
             arrayOf("번호 없음", body(student(seatNumber = "null"))),
             arrayOf("이름 공백", body(student(name = "  "))),
+            arrayOf("이름이 NBSP뿐", body(student(name = "\\u00a0\\u00a0"))),
+            arrayOf("이름이 U+2007뿐", body(student(name = "\\u2007"))),
+            arrayOf("이름이 전각 공백뿐", body(student(name = "\\u3000 "))),
+            arrayOf("이름에 NUL", body(student(name = "홍길동\\u0000"))),
+            arrayOf("이름에 줄바꿈", body(student(name = "홍\\n길동"))),
+            arrayOf("이름에 DEL", body(student(name = "홍\\u007f길동"))),
+            arrayOf("이름 없음", body(student()).replace(""","name":"홍길동"""", "")),
             arrayOf("이름 51자", body(student(name = "가".repeat(51)))),
             arrayOf("동의서 버전 없음", body(student(), version = "")),
             arrayOf("동의서 버전 공백", body(student(), version = """"consentFormVersion":" ",""")),
