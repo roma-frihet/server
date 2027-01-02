@@ -104,6 +104,25 @@ class StudentAccountMigrationTest {
         }
     }
 
+    /** 배포 중이거나 되돌렸을 때 이전 리비전은 student_code를 모른 채 학생을 저장한다. */
+    @Test
+    fun `고유 코드를 보내지 않아도 형식에 맞는 서로 다른 코드가 들어간다`() {
+        val schema = freshSchema()
+        flyway(schema).load().migrate()
+
+        connect(schema).use { conn ->
+            repeat(50) { insertStudent(conn, "old_$it") }
+
+            val codes = conn.createStatement().use { st ->
+                st.executeQuery("SELECT student_code FROM student_profiles").use { rs ->
+                    buildList { while (rs.next()) add(rs.getString(1)) }
+                }
+            }
+            assertThat(codes).hasSize(50).doesNotHaveDuplicates()
+                .allMatch { it.matches(Regex("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")) }
+        }
+    }
+
     /** 테스트가 한 컨테이너를 함께 쓰므로 스키마를 나눠 마이그레이션 상태가 섞이지 않게 한다. */
     private fun freshSchema(): String = "m_" + UUID.randomUUID().toString().replace("-", "").take(12)
 
