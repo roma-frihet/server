@@ -51,11 +51,28 @@ class StudentLoginIdServiceTest {
         justRun { supabaseAuthClient.updateEmail(any(), any()) }
     }
 
+    /** 겹친 요청 때문에 이메일만 어긋났을 수 있다. 건너뛰면 같은 아이디로 다시 요청해도 고쳐지지 않는다. */
     @Test
-    fun `지금 아이디와 같으면 Supabase를 부르지 않는다`() {
+    fun `지금 아이디와 같아도 이메일을 그 아이디로 맞춘다`() {
         assertThat(service.change(StudentLoginIdCommand.Change(userId, OLD))).isEqualTo(dto)
 
-        verify(exactly = 0) { supabaseAuthClient.updateEmail(any(), any()) }
+        verify(exactly = 1) { supabaseAuthClient.updateEmail(any(), any()) }
+        verify(exactly = 1) { supabaseAuthClient.updateEmail(userId, OLD_EMAIL) }
+    }
+
+    @Test
+    fun `같은 아이디로 맞추는 사이 다른 요청이 바꿨으면 바뀐 아이디에 이메일을 맞춘다`() {
+        every { supabaseAuthClient.updateEmail(userId, OLD_EMAIL) } answers { savedLoginId = NEW }
+
+        assertThatThrownBy { service.change(StudentLoginIdCommand.Change(userId, OLD)) }
+            .isInstanceOfSatisfying(BusinessException::class.java) {
+                assertThat(it.errorCode).isEqualTo(ErrorCode.STUDENT_LOGIN_ID_DUPLICATED)
+            }
+
+        verifyOrder {
+            supabaseAuthClient.updateEmail(userId, OLD_EMAIL)
+            supabaseAuthClient.updateEmail(userId, NEW_EMAIL)
+        }
     }
 
     @Test

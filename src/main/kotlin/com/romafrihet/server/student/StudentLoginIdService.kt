@@ -17,6 +17,7 @@ import java.util.UUID
  * 학생이 로그인 아이디를 바꾼다. 로그인 이메일은 Supabase가, 아이디는 서버 DB가 갖고 있어 둘을 함께 바꾼다.
  *
  * 이메일을 먼저 바꾸고 저장이 실패하면 DB에 저장된 아이디에 이메일을 다시 맞춘다.
+ * 지금 아이디와 같아도 이메일을 맞춘다. 겹친 요청으로 둘이 어긋났을 때 다시 요청하면 고쳐진다.
  * 클래스에 @Transactional을 두지 않는다. 두면 Supabase 호출이 그 트랜잭션 안으로 들어간다.
  */
 @Service
@@ -32,10 +33,8 @@ class StudentLoginIdService(
 
     fun change(command: StudentLoginIdCommand.Change): StudentProfileDto {
         val previous = inTransaction { checkChangeable(command) }
-        if (previous != command.loginId) {
-            changeEmail(command)
-            save(command, previous)
-        }
+        changeEmail(command)
+        save(command, previous)
         return requireNotNull(studentProfileService.find(command.userId))
     }
 
