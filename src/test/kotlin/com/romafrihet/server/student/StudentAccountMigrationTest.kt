@@ -61,7 +61,50 @@ class StudentAccountMigrationTest {
         }
     }
 
-    /** 두 테스트가 한 컨테이너를 쓰므로 스키마를 나눠 마이그레이션 상태가 섞이지 않게 한다. */
+    @Test
+    fun `기존 학생은 형식에 맞는 서로 다른 고유 코드를 받는다`() {
+        val schema = freshSchema()
+        flyway(schema).target("1.0.17").load().migrate()
+        connect(schema).use { conn ->
+            insertStudent(conn, "code_01")
+            insertStudent(conn, "code_02")
+        }
+
+        flyway(schema).load().migrate()
+
+        connect(schema).use { conn ->
+            val codes = conn.createStatement().use { st ->
+                st.executeQuery("SELECT student_code FROM student_profiles").use { rs ->
+                    buildList { while (rs.next()) add(rs.getString(1)) }
+                }
+            }
+            assertThat(codes).hasSize(2).doesNotHaveDuplicates()
+                .allMatch { it.matches(Regex("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")) }
+        }
+    }
+
+    @Test
+    fun `고유 코드는 비우거나 겹칠 수 없다`() {
+        val schema = freshSchema()
+        flyway(schema).target("1.0.17").load().migrate()
+        val (first, second) = connect(schema).use { conn ->
+            insertStudent(conn, "code_03") to insertStudent(conn, "code_04")
+        }
+        flyway(schema).load().migrate()
+
+        connect(schema).use { conn ->
+            assertThatThrownBy { update(conn, first, "student_code = NULL") }
+                .isInstanceOfSatisfying(SQLException::class.java) { assertThat(it.sqlState).isEqualTo("23502") }
+            val taken = "student_code = (SELECT student_code FROM student_profiles WHERE id = $first)"
+            assertThatThrownBy { update(conn, second, taken) }
+                .isInstanceOfSatisfying(SQLException::class.java) {
+                    assertThat(it.sqlState).isEqualTo("23505")
+                    assertThat(it.message).contains("uk_student_profiles_student_code")
+                }
+        }
+    }
+
+    /** 테스트가 한 컨테이너를 함께 쓰므로 스키마를 나눠 마이그레이션 상태가 섞이지 않게 한다. */
     private fun freshSchema(): String = "m_" + UUID.randomUUID().toString().replace("-", "").take(12)
 
     private fun flyway(schema: String) = Flyway

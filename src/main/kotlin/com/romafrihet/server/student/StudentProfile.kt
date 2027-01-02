@@ -25,6 +25,7 @@ class StudentProfile private constructor(
     seatNumber: Int,
     name: String,
     loginId: String,
+    studentCode: String,
 ) : BaseTimeEntity() {
     @Id
     @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "student_profiles_seq")
@@ -61,6 +62,11 @@ class StudentProfile private constructor(
     var loginId: String = loginId
         protected set
 
+    /** 남에게 알려도 되는 공개용 식별자다. 이 값만으로는 로그인도 조회도 할 수 없다. */
+    @Column(name = "student_code", nullable = false, updatable = false, length = 6)
+    var studentCode: String = studentCode
+        protected set
+
     @Column(name = "must_change_password", nullable = false)
     var mustChangePassword: Boolean = false
         protected set
@@ -85,15 +91,20 @@ class StudentProfile private constructor(
     fun studentNumber(): String = "%d%02d%02d".format(grade, classNumber, seatNumber)
 
     companion object {
-        fun create(school: School, command: StudentProfileCommand.Create, loginId: String): StudentProfile =
-            StudentProfile(
-                userId = command.userId,
-                school = school,
-                grade = command.grade,
-                classNumber = command.classNumber,
-                seatNumber = command.seatNumber,
-                name = command.name,
-                loginId = loginId,
-            )
+        fun create(
+            school: School,
+            command: StudentProfileCommand.Create,
+            loginId: String,
+            studentCode: String,
+        ): StudentProfile = StudentProfile(
+            userId = command.userId,
+            school = school,
+            grade = command.grade,
+            classNumber = command.classNumber,
+            seatNumber = command.seatNumber,
+            name = command.name,
+            loginId = loginId,
+            studentCode = studentCode,
+        )
     }
 }

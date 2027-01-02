@@ -16,6 +16,8 @@ class StudentProfileResponse private constructor() {
         val loginId: String,
         /** true면 교사가 초기화한 임시 비밀번호 상태다. 비밀번호 변경 화면으로 보낸다. */
         val mustChangePassword: Boolean,
+        @Schema(description = "남에게 알려도 되는 공개용 고유 코드 6자. 학년이나 아이디를 바꿔도 그대로다.")
+        val studentCode: String,
     ) {
         companion object {
             fun of(dto: StudentProfileDto) = Result(
@@ -28,6 +30,7 @@ class StudentProfileResponse private constructor() {
                 name = dto.name,
                 loginId = dto.loginId,
                 mustChangePassword = dto.mustChangePassword,
+                studentCode = dto.studentCode,
             )
         }
     }

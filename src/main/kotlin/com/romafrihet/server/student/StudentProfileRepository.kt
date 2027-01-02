@@ -16,6 +16,9 @@ interface StudentProfileRepository :
 
     fun existsByLoginId(loginId: String): Boolean
 
+    @Query("select p.studentCode from StudentProfile p where p.studentCode in :codes")
+    fun findStudentCodes(codes: Collection<String>): List<String>
+
     @Query(
         """
         select new com.romafrihet.server.student.projection.StudentSchoolCountProjection(p.school.id, count(p))

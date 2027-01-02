@@ -97,6 +97,24 @@ class StudentFlowTest : TeacherFlowFixture() {
     }
 
     @Test
+    fun `고유 코드는 내 정보에 나오고 학년을 고쳐도 그대로다`() {
+        val saved = saveProfile()
+
+        assertThat(saved.studentCode).matches("[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}")
+        assertThat(StudentProfileResponse.Mine.of(studentProfileService.find(studentId)).profile?.studentCode)
+            .isEqualTo(saved.studentCode)
+
+        studentProfileService.update(
+            StudentProfileCommand.Update(studentId, 3, 2, seatNumbers.incrementAndGet()),
+        )
+
+        assertThat(requireNotNull(studentProfileRepository.findByUserId(studentId)).studentCode)
+            .isEqualTo(saved.studentCode)
+        assertThat(StudentProfileResponse.Mine.of(studentProfileService.find(studentId)).profile?.studentCode)
+            .isEqualTo(saved.studentCode)
+    }
+
+    @Test
     fun `토큰 이메일의 아이디를 소문자로 저장한다`() {
         val email = "Kim_01@${studentLoginEmailPolicy.emailOf("KIM_01").substringAfter("@").uppercase()}"
         val command = StudentProfileCommand.Create(

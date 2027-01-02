@@ -17,6 +17,7 @@ class StudentProfileService(
     private val studentProfileRepository: StudentProfileRepository,
     private val schoolRepository: SchoolRepository,
     private val studentLoginEmailPolicy: StudentLoginEmailPolicy,
+    private val studentCodeGenerator: StudentCodeGenerator,
 ) {
     @Transactional
     fun create(command: StudentProfileCommand.Create): StudentProfileDto {
@@ -29,7 +30,8 @@ class StudentProfileService(
         assertCheck(!studentProfileRepository.existsByLoginId(loginId)) { ErrorCode.STUDENT_LOGIN_ID_DUPLICATED }
         val school = schoolRepository.getOrThrow(command.schoolId)
         assertCheck(school.hasGrade(command.grade)) { ErrorCode.SCHOOL_GRADE_OUT_OF_RANGE }
-        return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId)))
+        val studentCode = studentCodeGenerator.allocate(1).single()
+        return toDto(studentProfileRepository.save(StudentProfile.create(school, command, loginId, studentCode)))
     }
 
     @Transactional
@@ -53,5 +55,6 @@ class StudentProfileService(
         name = profile.name,
         loginId = profile.loginId,
         mustChangePassword = profile.mustChangePassword,
+        studentCode = profile.studentCode,
     )
 }

@@ -52,6 +52,17 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
         assertThat(result).hasStatusOk().bodyJson().extractingPath("$.studentNumber").isEqualTo("30205")
     }
 
+    @Test
+    fun `내 정보에 고유 코드가 있다`() {
+        every { jwtDecoder.decode(TOKEN) } returns studentJwt()
+        every { studentProfileService.find(any()) } returns dto()
+
+        val result = mvc.get().uri("/api/v1/student-profiles/me")
+            .header(HttpHeaders.AUTHORIZATION, "Bearer $TOKEN")
+
+        assertThat(result).hasStatusOk().bodyJson().extractingPath("$.profile.studentCode").isEqualTo("AB23CD")
+    }
+
     @ParameterizedTest
     @ValueSource(
         strings = [
@@ -90,6 +101,7 @@ class StudentProfileControllerTest(@Autowired private val mvc: MockMvcTester) {
         name = "홍길동",
         loginId = "stu01",
         mustChangePassword = false,
+        studentCode = "AB23CD",
     )
 
     private fun studentJwt(): Jwt = Jwt

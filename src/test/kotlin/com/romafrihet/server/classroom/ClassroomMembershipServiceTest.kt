@@ -52,7 +52,12 @@ class ClassroomMembershipServiceTest {
     @BeforeEach
     fun setUp() {
         every { profileRepository.findByUserId(studentId) } returns
-            StudentProfile.create(school, StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null), "hong_gd")
+            StudentProfile.create(
+                school,
+                StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null),
+                "hong_gd",
+                "AB23CD",
+            )
     }
 
     @Test
