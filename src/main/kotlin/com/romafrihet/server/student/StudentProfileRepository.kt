@@ -16,6 +16,9 @@ interface StudentProfileRepository :
 
     fun existsByLoginId(loginId: String): Boolean
 
+    @Query("select p.loginId from StudentProfile p where p.loginId in :loginIds")
+    fun findLoginIdsIn(loginIds: Collection<String>): List<String>
+
     @Query("select p.studentCode from StudentProfile p where p.studentCode in :codes")
     fun findStudentCodes(codes: Collection<String>): List<String>
 
