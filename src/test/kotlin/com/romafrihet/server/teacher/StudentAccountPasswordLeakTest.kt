@@ -4,17 +4,20 @@ import com.ninjasquad.springmockk.MockkBean
 import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
+import com.romafrihet.server.common.exception.GlobalExceptionHandler
 import com.romafrihet.server.security.SupabaseAuthClient
 import com.romafrihet.server.student.TemporaryPasswordGenerator
 import com.romafrihet.server.teacher.command.StudentAccountCommand
 import io.mockk.every
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.catchThrowableOfType
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.system.CapturedOutput
 import org.springframework.boot.test.system.OutputCaptureExtension
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.jdbc.core.JdbcTemplate
 import java.util.UUID
 
@@ -84,6 +87,41 @@ class StudentAccountPasswordLeakTest : TeacherFlowFixture() {
         assertErrorCode(ErrorCode.NOT_FOUND) { accountService.create(command(classroomId)) }
 
         userIds.forEach { assertOnlyUserIdLogged(output, it) }
+    }
+
+    /** PostgreSQL은 거부한 행이나 키의 값을 오류의 Detail에 담고, 드라이버는 그것을 예외 메시지에 붙인다. */
+    @Test
+    fun `DB가 저장을 거부해도 로그와 예외에 학생 이름과 아이디가 없다`(output: CapturedOutput) {
+        val classroomId = createClassroom()
+        val emails = mutableListOf<String>()
+        every { supabaseAuthClient.createUser(any(), any(), any()) } answers {
+            emails += secondArg<String>()
+            firstArg()
+        }
+        every { supabaseAuthClient.deleteUser(any()) } returns true
+
+        val thrown = catchThrowableOfType(DataIntegrityViolationException::class.java) {
+            // 다른 테스트가 남긴 행은 보지 않는다.
+            jdbcTemplate.execute(
+                "ALTER TABLE student_profiles " +
+                    "ADD CONSTRAINT ck_test_reject CHECK (name <> '$STUDENT_NAME') NOT VALID",
+            )
+            try {
+                accountService.create(command(classroomId))
+            } finally {
+                jdbcTemplate.execute("ALTER TABLE student_profiles DROP CONSTRAINT ck_test_reject")
+            }
+        }
+        GlobalExceptionHandler().handleUnexpected(thrown)
+
+        // 로컬 프로필만 찍는 바인딩 값 로그는 뺀다. 오류 로그는 Hibernate 것도 본다.
+        val logs = output.all.lines().filterNot { it.contains("org.hibernate.orm.jdbc.bind") }.joinToString("\n")
+        assertThat(logs).contains("ck_test_reject")
+        assertThat(emails).hasSize(2)
+        (emails.map { it.substringBefore("@") } + STUDENT_NAME).forEach {
+            assertThat(logs).doesNotContain(it)
+            assertThat(thrown.stackTraceToString()).doesNotContain(it)
+        }
     }
 
     private fun failDelete() {

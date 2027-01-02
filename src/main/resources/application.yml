@@ -22,6 +22,9 @@ spring:
       maximum-pool-size: 5
       # 기본값은 maximum-pool-size와 같아서, 유휴 인스턴스가 커넥션을 쥔 채로 남는다.
       minimum-idle: 1
+      data-source-properties:
+        # 제약 위반 오류의 Detail에는 거부된 행의 값(학생 이름, 아이디)이 담긴다. 예외 메시지와 로그에 남지 않게 한다.
+        logServerErrorDetail: false
 
   jpa:
     open-in-view: false
