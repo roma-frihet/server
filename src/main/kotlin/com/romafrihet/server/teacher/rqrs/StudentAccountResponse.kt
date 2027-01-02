@@ -52,7 +52,7 @@ class StudentAccountResponse private constructor() {
     data class Failed(
         @field:Schema(description = "요청한 students에서 0부터 센 위치")
         val rowIndex: Int,
-        @field:Schema(description = "SC002 없는 학년, SA001 아이디를 만들지 못함, AU003 인증 서비스 장애")
+        @field:Schema(description = "SC002 없는 학년, SA001 아이디를 만들지 못함, AU003 인증 서비스 장애나 30초 초과")
         val code: String,
         val message: String,
     ) {

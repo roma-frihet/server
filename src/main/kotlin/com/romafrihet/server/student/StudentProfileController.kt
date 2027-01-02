@@ -73,7 +73,8 @@ class StudentProfileController(
     @Operation(
         operationId = "changeMyPassword",
         summary = "내 비밀번호 변경",
-        description = "교사가 초기화한 임시 비밀번호 상태를 풉니다.",
+        description = "교사가 만들었거나 초기화한 임시 비밀번호 상태를 풉니다. " +
+            "바꾸면 지금 세션을 갱신할 수 없으므로 새 비밀번호로 다시 로그인합니다.",
     )
     @AllowedBeforePasswordChange
     @PutMapping("/me/password")

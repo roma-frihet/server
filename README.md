@@ -140,7 +140,8 @@ python3 tools/api-tester/serve.py # 3. 테스터
 
 ## 인증
 
-- 로그인·회원가입·토큰 발급은 **Supabase Auth**가 담당한다. 서버는 `Authorization: Bearer <access_token>`의 JWT를 검증만 한다.
+- 로그인과 토큰 발급은 **Supabase Auth**가 담당한다. 서버는 `Authorization: Bearer <access_token>`의 JWT를 검증만 한다.
+- 회원가입도 Supabase Auth에 프론트가 직접 요청한다. 예외는 교사가 자기 반 학생 계정을 만드는 경우 하나이고, 이때만 서버가 Supabase 관리자 API로 계정을 만든다.
 - 검증 방식: `SUPABASE_JWT_SECRET`이 있으면 HS256, 없으면 `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` 공개키(ES256/RS256). `aud = authenticated`도 확인한다.
 - Controller에서는 `BaseController.getUserId()`로 사용자 ID(UUID, = `auth.users.id`)를 꺼낸다.
 - 인증 없이 열려 있는 경로: `/actuator/health`, Swagger. `/api/v1/teacher/**`는 `ROLE_TEACHER`가 필요하고, 나머지는 모두 인증 필요 (`security/SecurityConfig.kt`).
@@ -158,10 +159,25 @@ Supabase Auth는 이메일만 받으므로, 프론트가 학생이 정한 아이
 - 아이디 규칙은 `^[a-z][a-z0-9_]{3,19}$`(영문 소문자로 시작, 소문자·숫자·밑줄, 4~20자)다. 서버는 토큰 이메일의 로컬파트를 소문자로 바꿔 저장한다.
 - 같은 학년·반·번호의 학생이 여럿 가입할 수 있다. 학번은 로그인과 무관한 가입 정보다.
 - 도메인은 `STUDENT_LOGIN_EMAIL_DOMAIN`으로 바꾼다. **프론트의 가입 규칙과 반드시 같아야 한다.**
-- 서버는 가입에 끼지 않는다. 대신 `POST /api/v1/student-profiles`에서 토큰의 `email`로 아이디를 읽는다. 학생 도메인이 아니거나 규칙에 안 맞으면 `SP004`, 이미 쓰는 아이디면 `SP005`(409)다 (`student/StudentLoginEmailPolicy.kt`). 아이디 중복을 미리 확인하는 서버 API는 없고, 프론트가 Supabase `signUp` 오류로 판단한다.
+- 학생이 스스로 가입할 때는 서버가 Supabase 계정을 만들지 않는다. 대신 `POST /api/v1/student-profiles`에서 토큰의 `email`로 아이디를 읽는다. 학생 도메인이 아니거나 규칙에 안 맞으면 `SP004`, 이미 쓰는 아이디면 `SP005`(409)다 (`student/StudentLoginEmailPolicy.kt`). 아이디 중복을 미리 확인하는 서버 API는 없고, 프론트가 Supabase `signUp` 오류로 판단한다.
 - 새 학년도에는 `PATCH /api/v1/student-profiles/me`로 학년·반·번호를 고친다. 이미 합류한 반의 학번 스냅샷은 바뀌지 않는다.
 - Supabase 프로젝트의 **이메일 인증(confirmation)은 꺼야 한다.** 받을 수 없는 주소라 확인 메일이 영영 처리되지 않는다. 로컬은 `supabase/config.toml`의 `enable_confirmations = false`로 이미 꺼져 있다.
-- 가입은 Supabase 계정 생성과 가입 정보 저장 두 단계다. 중간에 끊기면 `GET /api/v1/student-profiles/me`의 `profile`이 `null`이므로, 프론트가 가입 정보 입력 화면으로 다시 보낸다.
+- 스스로 가입은 Supabase 계정 생성과 가입 정보 저장 두 단계다. 중간에 끊기면 `GET /api/v1/student-profiles/me`의 `profile`이 `null`이므로, 프론트가 가입 정보 입력 화면으로 다시 보낸다.
+- 스스로 가입은 만 14세 이상만 된다. 가입 정보 저장에 `ageConfirmed: true`가 필요하고, 초등학생과 중학교 1·2학년은 `SP006`이다.
+
+### 교사가 만드는 학생 계정
+
+- `POST /api/v1/teacher/classrooms/{classroomId}/student-accounts`가 한 번에 20명까지 만들어 그 반에 넣는다. 아이디는 영어 단어와 숫자 4자리, 비밀번호는 소문자와 숫자 8자를 서버가 만든다. 비밀번호는 응답에만 있다.
+- 학생이 비밀번호를 바꾸기 전에는 내 가입 정보, 비밀번호 변경, 아이디 변경 말고는 `SP007`이다 (`student/StudentPasswordGateInterceptor.kt`). 새로 만드는 학생 API는 따로 등록하지 않아도 막힌다.
+- 비밀번호를 바꾸기 전에도 허용할 핸들러에만 `@AllowedBeforePasswordChange`를 붙인다.
+- 화면에서 지켜야 할 재시도와 동의 규칙은 [docs/frontend/README.md](docs/frontend/README.md)의 5-3에 있다.
+
+### 운영 Supabase 비밀번호 설정
+
+Authentication의 비밀번호 설정은 다음이어야 한다. 2027-01-02에 운영 프로젝트가 최소 6자, 문자 조합 요구 없음인 것을 확인했다.
+
+- 최소 길이는 8자 이하. 서버가 만드는 비밀번호가 8자다. 학생이 바꾸는 비밀번호는 서버가 6자부터 받으므로 6으로 둔다. 더 크면 6~7자로 바꿀 때 `AU003`이 난다.
+- 문자 조합 요구 없음. 서버가 만드는 비밀번호는 소문자와 숫자뿐이라 조합을 요구하면 계정 생성과 초기화가 `AU003`으로 실패할 수 있다.
 
 ## DB 마이그레이션
 
@@ -179,6 +195,7 @@ feature/* ──PR──▶ develop ──▶ release/x.y.z ──PR──▶ pr
 ```
 
 - 작업 브랜치는 `develop`(기본 브랜치)에서 만들고 `develop`에 병합한다. `main`은 쓰지 않는다.
+- 학생 계정 일괄 생성이 들어간 릴리즈는 **프론트와 함께 배포한다.** 가입 정보 저장이 `ageConfirmed`를 요구해서 예전 화면으로는 학생이 가입할 수 없고, 예전 화면은 `SP007`을 처리하지 못한다. 배포 전에 위의 운영 Supabase 비밀번호 설정을 확인한다.
 - `production`에 병합해도 자동 배포되지 않는다. Actions → **Deploy** → Run workflow에서 브랜치를 **`production`**으로 골라 실행하고 승인한다.
 - 릴리즈 절차, 롤백, 문제 해결, 최초 인프라 설정은 [docs/deploy.md](docs/deploy.md)를 본다.
 
