@@ -33,6 +33,7 @@ import java.util.UUID
  *
  * 클래스에 @Transactional을 두지 않는다. 두면 학생 수만큼의 Supabase 호출이 그 트랜잭션 안으로 들어간다.
  * 요청이 예외로 끝나면 만든 Supabase 사용자를 모두 지운다. 오류 응답이면 만들어진 학생이 없다.
+ * 커밋된 뒤 DB 연결이 끊긴 드문 경우만 예외다. 이때는 저장된 학생의 계정을 지우지 않고 남긴다.
  */
 @Service
 class StudentAccountService(
@@ -57,6 +58,7 @@ class StudentAccountService(
         var completed = false
         try {
             provision(rows, provisioning)
+            provisioning.isSaveStarted = true
             val created = inTransaction { save(command, consentConfirmedAt, provisioning.accounts) }
             completed = true
             return StudentAccountCreationDto(
@@ -64,7 +66,7 @@ class StudentAccountService(
                 failed = (outOfRange + provisioning.failed).sortedBy { it.rowIndex },
             )
         } finally {
-            if (!completed) provisioning.userIds.forEach(::deleteQuietly)
+            if (!completed) deleteUnsaved(provisioning)
         }
     }
 
@@ -184,6 +186,25 @@ class StudentAccountService(
         }
     }
 
+    /**
+     * 저장 중에 난 예외만으로는 커밋됐는지 알 수 없어 지우기 전에 확인한다.
+     * 확인하지 못하면 지우지 않는다. 저장된 학생의 계정을 지우면 로그인할 수 없는 학생이 반에 남는다.
+     */
+    private fun deleteUnsaved(provisioning: Provisioning) {
+        val userIds = provisioning.userIds
+        val saved = if (provisioning.isSaveStarted && userIds.isNotEmpty()) findSaved(userIds) else emptySet()
+        if (saved == null) {
+            userIds.forEach { logger.error("저장됐는지 확인하지 못해 학생 계정을 지우지 않았습니다. user={}", it) }
+            return
+        }
+        (userIds - saved).forEach(::deleteQuietly)
+    }
+
+    /** 확인하지 못하면 null이다. 원래 예외를 가리지 않는다. */
+    private fun findSaved(userIds: Set<UUID>): Set<UUID>? = runCatching {
+        inTransaction { studentProfileRepository.findAccountsByUserIdIn(userIds).map { it.userId }.toSet() }
+    }.getOrNull()
+
     /** 하나를 못 지워도 나머지를 지우고, 원래 결과나 예외를 가리지 않는다. */
     private fun deleteQuietly(userId: UUID) {
         runCatching { supabaseAuthClient.deleteUser(userId) }
@@ -206,6 +227,8 @@ class StudentAccountService(
 
         /** 요청이 예외로 끝나면 지울 사용자다. */
         val userIds = linkedSetOf<UUID>()
+
+        var isSaveStarted = false
     }
 
     private companion object {

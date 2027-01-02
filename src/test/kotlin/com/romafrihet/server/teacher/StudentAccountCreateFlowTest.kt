@@ -5,8 +5,11 @@ import com.romafrihet.server.TeacherFlowFixture
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.security.SupabaseAuthClient
+import com.romafrihet.server.student.StudentCodeGenerator
+import com.romafrihet.server.student.StudentLoginIdAllocator
 import com.romafrihet.server.student.StudentProfile
 import com.romafrihet.server.student.StudentProfileRepository
+import com.romafrihet.server.student.TemporaryPasswordGenerator
 import com.romafrihet.server.teacher.command.StudentAccountCommand
 import io.mockk.every
 import io.mockk.verify
@@ -15,13 +18,23 @@ import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.assertj.core.api.Assertions.tuple
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.transaction.CannotCreateTransactionException
+import org.springframework.transaction.PlatformTransactionManager
+import org.springframework.transaction.TransactionDefinition
+import org.springframework.transaction.TransactionStatus
+import org.springframework.transaction.TransactionSystemException
 import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Clock
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+@ExtendWith(OutputCaptureExtension::class)
 class StudentAccountCreateFlowTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var accountService: StudentAccountService
@@ -31,6 +44,18 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
 
     @Autowired
     private lateinit var jdbcTemplate: JdbcTemplate
+
+    @Autowired
+    private lateinit var studentLoginIdAllocator: StudentLoginIdAllocator
+
+    @Autowired
+    private lateinit var studentCodeGenerator: StudentCodeGenerator
+
+    @Autowired
+    private lateinit var temporaryPasswordGenerator: TemporaryPasswordGenerator
+
+    @Autowired
+    private lateinit var transactionManager: PlatformTransactionManager
 
     @MockkBean(relaxUnitFun = true)
     private lateinit var supabaseAuthClient: SupabaseAuthClient
@@ -218,6 +243,38 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
         assertEveryCallDeletedAndNothingSaved(2)
     }
 
+    /** 커밋은 됐는데 응답을 받기 전에 DB 연결이 끊긴 경우다. 지우면 로그인할 수 없는 학생이 반에 남는다. */
+    @Test
+    fun `예외가 났어도 이미 저장된 계정은 지우지 않는다`() {
+        val classroomId = createClassroom()
+        val service = accountServiceWith(FailAfterCommitTransactionManager(transactionManager, failingCommit = 2))
+
+        assertThatThrownBy { service.create(command(classroomId, student(1), student(2))) }
+            .isInstanceOf(TransactionSystemException::class.java)
+
+        assertThat(calls).hasSize(2).allSatisfy { assertThat(profileRepository.existsByUserId(it.userId)).isTrue() }
+        verify(exactly = 0) { supabaseAuthClient.deleteUser(any()) }
+    }
+
+    /** 저장됐는지 모르는 채로 지우는 것보다 남겨 두고 사람이 확인하는 편이 안전하다. */
+    @Test
+    fun `저장 여부를 확인하지 못하면 지우지 않고 userId를 남긴다`(output: CapturedOutput) {
+        val classroomId = createClassroom()
+        val service = accountServiceWith(
+            FailAfterCommitTransactionManager(transactionManager, failingCommit = 2, isBrokenAfterwards = true),
+        )
+
+        assertThatThrownBy { service.create(command(classroomId, student(1), student(2))) }
+            .isInstanceOf(TransactionSystemException::class.java)
+            .hasMessage("응답 유실")
+
+        verify(exactly = 0) { supabaseAuthClient.deleteUser(any()) }
+        val errors = output.all.lines().filter { it.contains("ERROR") && it.contains("StudentAccountService") }
+        assertThat(calls).hasSize(2).allSatisfy { call ->
+            assertThat(errors).anyMatch { it.contains(call.userId.toString()) }
+        }
+    }
+
     /** 호출 도중 죽은 행은 계정이 생겼는지 알 수 없으므로 그 행까지 지운다. */
     @Test
     fun `예상 밖 예외면 부르던 계정까지 지우고 원래 예외를 던진다`() {
@@ -253,6 +310,19 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
         assertThat(calls).isEmpty()
     }
 
+    private fun accountServiceWith(transactionManager: PlatformTransactionManager) = StudentAccountService(
+        classroomRepository = classroomRepository,
+        classroomMembershipRepository = membershipRepository,
+        studentProfileRepository = profileRepository,
+        studentLoginIdAllocator = studentLoginIdAllocator,
+        studentLoginEmailPolicy = studentLoginEmailPolicy,
+        studentCodeGenerator = studentCodeGenerator,
+        temporaryPasswordGenerator = temporaryPasswordGenerator,
+        supabaseAuthClient = supabaseAuthClient,
+        clock = Clock.systemDefaultZone(),
+        transactionManager = transactionManager,
+    )
+
     private fun assertEveryCallDeletedAndNothingSaved(callCount: Int) {
         assertThat(calls).hasSize(callCount)
         calls.forEach { call ->
@@ -280,4 +350,23 @@ class StudentAccountCreateFlowTest : TeacherFlowFixture() {
         StudentAccountCommand.Create(teacherId, classroomId, "1.0", students.toList())
 
     private class CreateUserCall(val userId: UUID, val email: String, val password: String)
+
+    /** 몇 번째 커밋을 실제로 마친 뒤 예외를 던진다. */
+    private class FailAfterCommitTransactionManager(
+        private val delegate: PlatformTransactionManager,
+        private val failingCommit: Int,
+        private val isBrokenAfterwards: Boolean = false,
+    ) : PlatformTransactionManager by delegate {
+        private var commits = 0
+
+        override fun getTransaction(definition: TransactionDefinition?): TransactionStatus {
+            if (isBrokenAfterwards && commits >= failingCommit) throw CannotCreateTransactionException("연결 없음")
+            return delegate.getTransaction(definition)
+        }
+
+        override fun commit(status: TransactionStatus) {
+            delegate.commit(status)
+            if (++commits == failingCommit) throw TransactionSystemException("응답 유실")
+        }
+    }
 }
