@@ -52,6 +52,13 @@ class ReportResponse private constructor() {
         val totalCorrectCount: Int,
         val totalQuestionCount: Int,
         val status: StudentProgressStatus,
+        @field:Schema(description = "공개용 고유 코드. 가입 정보가 없으면 null", nullable = true)
+        val studentCode: String?,
+        @field:Schema(description = "내가 만든 계정의 아이디. 그 밖에는 null", nullable = true)
+        val loginId: String?,
+        @field:Schema(description = "선생님이 동의를 확인하고 만든 계정이면 true")
+        @get:JsonProperty("isTeacherConfirmed")
+        val isTeacherConfirmed: Boolean,
     ) {
         companion object {
             fun of(dto: StudentProgressDto) = Student(
@@ -64,6 +71,9 @@ class ReportResponse private constructor() {
                 totalCorrectCount = dto.totalCorrectCount,
                 totalQuestionCount = dto.totalQuestionCount,
                 status = dto.status,
+                studentCode = dto.studentCode,
+                loginId = dto.loginId,
+                isTeacherConfirmed = dto.isTeacherConfirmed,
             )
         }
     }

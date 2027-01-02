@@ -66,5 +66,6 @@ class StudentProfileService(
         loginId = profile.loginId,
         mustChangePassword = profile.mustChangePassword,
         studentCode = profile.studentCode,
+        isTeacherConfirmed = profile.createdByUserId != null,
     )
 }

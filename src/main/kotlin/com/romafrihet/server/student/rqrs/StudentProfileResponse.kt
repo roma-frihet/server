@@ -1,5 +1,6 @@
 package com.romafrihet.server.student.rqrs
 
+import com.fasterxml.jackson.annotation.JsonProperty
 import com.romafrihet.server.student.dto.StudentProfileDto
 import io.swagger.v3.oas.annotations.media.Schema
 
@@ -18,6 +19,9 @@ class StudentProfileResponse private constructor() {
         val mustChangePassword: Boolean,
         @Schema(description = "남에게 알려도 되는 공개용 고유 코드 6자. 학년이나 아이디를 바꿔도 그대로다.")
         val studentCode: String,
+        @Schema(description = "선생님이 동의를 확인하고 만든 계정이면 true")
+        @get:JsonProperty("isTeacherConfirmed")
+        val isTeacherConfirmed: Boolean,
     ) {
         companion object {
             fun of(dto: StudentProfileDto) = Result(
@@ -31,6 +35,7 @@ class StudentProfileResponse private constructor() {
                 loginId = dto.loginId,
                 mustChangePassword = dto.mustChangePassword,
                 studentCode = dto.studentCode,
+                isTeacherConfirmed = dto.isTeacherConfirmed,
             )
         }
     }

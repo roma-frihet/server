@@ -24,6 +24,11 @@ data class StudentProgressDto(
     val totalCorrectCount: Int,
     val totalQuestionCount: Int,
     val status: StudentProgressStatus,
+    /** 가입 정보가 없는 멤버십이면 null이다. */
+    val studentCode: String?,
+    /** 요청한 교사가 만든 계정만 값이 있다. */
+    val loginId: String?,
+    val isTeacherConfirmed: Boolean,
 )
 
 data class LessonScoreDto(

@@ -1,5 +1,6 @@
 package com.romafrihet.server.student
 
+import com.romafrihet.server.student.projection.StudentAccountProjection
 import com.romafrihet.server.student.projection.StudentSchoolCountProjection
 import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
@@ -21,6 +22,17 @@ interface StudentProfileRepository :
 
     @Query("select p.studentCode from StudentProfile p where p.studentCode in :codes")
     fun findStudentCodes(codes: Collection<String>): List<String>
+
+    @Query(
+        """
+        select new com.romafrihet.server.student.projection.StudentAccountProjection(
+            p.userId, p.loginId, p.studentCode, p.createdByUserId
+        )
+        from StudentProfile p
+        where p.userId in :userIds
+        """,
+    )
+    fun findAccountsByUserIdIn(userIds: Collection<UUID>): List<StudentAccountProjection>
 
     @Query(
         """
