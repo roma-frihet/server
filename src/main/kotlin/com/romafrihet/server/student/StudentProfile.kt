@@ -13,6 +13,7 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.SequenceGenerator
 import jakarta.persistence.Table
+import java.time.LocalDateTime
 import java.util.UUID
 
 @Entity
@@ -71,6 +72,19 @@ class StudentProfile private constructor(
     var mustChangePassword: Boolean = false
         protected set
 
+    /** 계정을 만들고 동의를 확인한 교사다. 스스로 가입했으면 아래 두 값과 함께 null이다. */
+    @Column(name = "created_by_user_id", updatable = false)
+    var createdByUserId: UUID? = null
+        protected set
+
+    @Column(name = "consent_confirmed_at", updatable = false)
+    var consentConfirmedAt: LocalDateTime? = null
+        protected set
+
+    @Column(name = "consent_form_version", updatable = false, length = 20)
+    var consentFormVersion: String? = null
+        protected set
+
     /** 교사가 초기화하면 임시 비밀번호가 되고, 학생이 새로 정할 때까지 표시가 남는다. */
     fun markPasswordReset() {
         mustChangePassword = true
@@ -106,5 +120,23 @@ class StudentProfile private constructor(
             loginId = loginId,
             studentCode = studentCode,
         )
+
+        /** 비밀번호를 교사도 알기 때문에 학생이 새로 정할 때까지 변경 표시를 둔다. */
+        fun createByTeacher(school: School, command: StudentProfileCommand.CreateByTeacher): StudentProfile =
+            StudentProfile(
+                userId = command.userId,
+                school = school,
+                grade = command.grade,
+                classNumber = command.classNumber,
+                seatNumber = command.seatNumber,
+                name = command.name,
+                loginId = command.loginId,
+                studentCode = command.studentCode,
+            ).apply {
+                mustChangePassword = true
+                createdByUserId = command.createdByUserId
+                consentConfirmedAt = command.consentConfirmedAt
+                consentFormVersion = command.consentFormVersion
+            }
     }
 }
