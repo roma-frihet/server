@@ -57,7 +57,9 @@ class StudentAccountDeletionService(
         return studentId
     }
 
+    /** 가입 정보 → 멤버십 → 응시 순으로 잠근다. 반에 들어가기, 내보내기, 문제 풀기도 이 순서를 따른다. */
     private fun deleteRecords(studentId: UUID) {
+        studentProfileRepository.queryForUpdate(studentId)
         val classroomIds =
             classroomMembershipRepository.queryAllForUpdate(studentId).map { requireNotNull(it.classroom.id) }
         attemptCleaner.deleteAllOfStudent(AttemptCommand.DeleteAllOfStudent(studentId, classroomIds))

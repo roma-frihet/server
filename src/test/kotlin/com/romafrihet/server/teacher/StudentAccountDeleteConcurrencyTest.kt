@@ -2,6 +2,8 @@ package com.romafrihet.server.teacher
 
 import com.ninjasquad.springmockk.MockkBean
 import com.romafrihet.server.TeacherFlowFixture
+import com.romafrihet.server.classroom.command.ClassroomCommand
+import com.romafrihet.server.classroom.command.ClassroomMembershipCommand
 import com.romafrihet.server.common.exception.BusinessException
 import com.romafrihet.server.common.exception.ErrorCode
 import com.romafrihet.server.lesson.AttemptService
@@ -21,7 +23,7 @@ import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
-/** 학생이 푸는 중에 교사가 계정을 지워도 주인 없는 기록이나 교착이 생기지 않는지 실제 DB로 본다. */
+/** 학생이 풀거나 반에 들어가는 중에 교사가 계정을 지워도 주인 없는 기록이나 교착이 생기지 않는지 실제 DB로 본다. */
 class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
     @Autowired
     private lateinit var accountService: StudentAccountService
@@ -76,9 +78,7 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
         )
 
         assertThat(deleted.exceptionOrNull()).isNull()
-        assertThat(started.exceptionOrNull()).isInstanceOfSatisfying(BusinessException::class.java) {
-            assertThat(it.errorCode).isEqualTo(ErrorCode.FORBIDDEN)
-        }
+        assertFailedWith(ErrorCode.FORBIDDEN, started)
         assertNothingLeft(student)
     }
 
@@ -112,6 +112,36 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
 
         assertThat(started.exceptionOrNull()).isNull()
         assertThat(deleted.exceptionOrNull()).isNull()
+        assertNothingLeft(student)
+    }
+
+    @Test
+    fun `반에 들어가는 중에 지우면 들어가기를 기다렸다가 그 멤버십도 지운다`() {
+        val student = createStudent()
+        val joinCode = joinCodeOfOtherCourse()
+
+        val (joined, deleted) = overlap(
+            first = { membershipService.join(student.join(joinCode)) },
+            second = { deletionService.delete(student.delete()) },
+        )
+
+        assertThat(joined.exceptionOrNull()).isNull()
+        assertThat(deleted.exceptionOrNull()).isNull()
+        assertNothingLeft(student)
+    }
+
+    @Test
+    fun `지우는 중에 반에 들어가면 SP003이고 가입 정보 없는 멤버십이 생기지 않는다`() {
+        val student = createStudent()
+        val joinCode = joinCodeOfOtherCourse()
+
+        val (deleted, joined) = overlap(
+            first = { deletionService.delete(student.delete()) },
+            second = { membershipService.join(student.join(joinCode)) },
+        )
+
+        assertThat(deleted.exceptionOrNull()).isNull()
+        assertFailedWith(ErrorCode.STUDENT_PROFILE_REQUIRED, joined)
         assertNothingLeft(student)
     }
 
@@ -177,6 +207,21 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
         return requireNotNull(requireNotNull(attempt.current).question.options.first().id)
     }
 
+    /** 같은 수업에는 다시 들어갈 수 없어 다른 수업의 반을 쓴다. */
+    private fun joinCodeOfOtherCourse(): String {
+        val otherClassroomId =
+            classroomService.create(ClassroomCommand.Create(teacherId, createCourse("수학"), 1)).id
+        return requireNotNull(
+            classroomService.issueJoinCode(ClassroomCommand.IssueJoinCode(teacherId, otherClassroomId)).joinCode,
+        )
+    }
+
+    private fun assertFailedWith(errorCode: ErrorCode, result: Result<Unit>) {
+        assertThat(result.exceptionOrNull()).isInstanceOfSatisfying(BusinessException::class.java) {
+            assertThat(it.errorCode).isEqualTo(errorCode)
+        }
+    }
+
     private fun assertNothingLeft(student: Student) {
         listOf("student_profiles", "classroom_memberships", "attempts").forEach { table ->
             val count = jdbcTemplate.queryForObject(
@@ -192,6 +237,8 @@ class StudentAccountDeleteConcurrencyTest : TeacherFlowFixture() {
         fun start(questionIndex: Int) = AttemptCommand.Start(userId, classroomId, 1, questionIndex)
 
         fun answer(optionId: Long) = AttemptCommand.Answer(userId, classroomId, 1, 0, optionId, null)
+
+        fun join(joinCode: String) = ClassroomMembershipCommand.Join(userId, joinCode)
 
         fun delete() = StudentAccountCommand.Delete(teacherId, classroomId, membershipId)
     }

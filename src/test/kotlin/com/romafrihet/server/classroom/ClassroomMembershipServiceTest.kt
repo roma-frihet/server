@@ -51,7 +51,7 @@ class ClassroomMembershipServiceTest {
 
     @BeforeEach
     fun setUp() {
-        every { profileRepository.findByUserId(studentId) } returns
+        every { profileRepository.queryForShare(studentId) } returns
             StudentProfile.create(
                 school,
                 StudentProfileCommand.Create(studentId, 1L, 2, 1, 1, "홍길동", null),
@@ -121,7 +121,7 @@ class ClassroomMembershipServiceTest {
 
     @Test
     fun `가입 정보가 없으면 연결할 수 없다`() {
-        every { profileRepository.findByUserId(studentId) } returns null
+        every { profileRepository.queryForShare(studentId) } returns null
 
         assertErrorCode(ErrorCode.STUDENT_PROFILE_REQUIRED) { service.join(command) }
     }

@@ -24,11 +24,14 @@ class ClassroomMembershipService(
     private val eventPublisher: ApplicationEventPublisher,
     private val clock: Clock,
 ) {
-    /** 교사 승인은 없다. 유효한 코드를 넣으면 바로 연결된다. */
+    /**
+     * 교사 승인은 없다. 유효한 코드를 넣으면 바로 연결된다.
+     * 계정 삭제와 겹치면 가입 정보 없는 멤버십이 남으므로 가입 정보를 먼저 잠근다.
+     */
     @Transactional
     fun join(command: ClassroomMembershipCommand.Join): ClassroomMembershipDto {
         val profile =
-            studentProfileRepository.findByUserId(command.userId)
+            studentProfileRepository.queryForShare(command.userId)
                 ?: throw BusinessException(ErrorCode.STUDENT_PROFILE_REQUIRED)
         val classroom =
             classroomRepository.findByJoinCode(command.joinCode)
